@@ -1197,6 +1197,22 @@ body {
     </div>
   </div>
 
+  <!-- 議事録・資料プレビュー -->
+  <div id="preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-title" class="fixed inset-0 z-50 hidden bg-black/50 flex items-center justify-center p-2 sm:p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-5xl w-full h-full flex flex-col border border-[#E2DDD2] shadow-2xl overflow-hidden text-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DDD2] p-3">
+        <h3 id="preview-title" class="font-bold text-[#252320] flex-1 basis-full sm:basis-0"></h3>
+        <a id="preview-open" href="#" target="_blank" rel="noopener noreferrer" class="tap-btn px-4 justify-center rounded-xl border border-[#D5CFC2] font-bold text-[#252320]">Googleで開く ↗</a>
+        <button type="button" id="btn-close-preview" class="tap-btn px-4 justify-center rounded-xl bg-[#265347] text-white font-bold">閉じる</button>
+      </div>
+      <p class="px-3 py-2 text-xs text-[#696259] bg-[#FAF9F5] border-b border-[#EFECE5]">表示されないときは「Googleで開く」を押してください。</p>
+      <div class="relative flex-1">
+        <p id="preview-loading" class="absolute inset-0 flex items-center justify-center text-[#696259]">読み込み中…</p>
+        <iframe id="preview-frame" title="議事録・資料のプレビュー" class="absolute inset-0 w-full h-full border-0"></iframe>
+      </div>
+    </div>
+  </div>
+
   <!-- 共有保存（Googleスプレッドシート）設定モーダル -->
   <div id="sync-modal" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title" class="fixed inset-0 z-50 hidden bg-black/50 flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-[#E2DDD2] shadow-2xl p-5 sm:p-6 space-y-5 text-sm">
@@ -1467,6 +1483,66 @@ function normalizeSafeUrl(rawUrl) {
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   if (/^(javascript|data|vbscript):/i.test(trimmed)) return "";
   return "https://" + trimmed;
+}
+
+// ==================== 議事録・資料プレビュー ====================
+// Googleの埋め込み表示に対応するURLだけを変換する。対応外（フォルダ、フォーム、他サイト）は空文字を返し、従来どおり別タブで開く
+function getPreviewUrl(rawUrl) {
+  let u;
+  try { u = new URL(normalizeSafeUrl(rawUrl)); } catch (e) { return ""; }
+  const key = u.searchParams.get("resourcekey");
+  const suffix = "/preview" + (key ? "?resourcekey=" + encodeURIComponent(key) : "");
+  if (u.hostname === "docs.google.com") {
+    const m = u.pathname.match(/^\/(?:a\/[^/]+\/)?(document|spreadsheets|presentation)\/(?:u\/\d+\/)?d\/([\w-]{10,})(?:\/|$)/);
+    return m ? "https://docs.google.com/" + m[1] + "/d/" + m[2] + suffix : "";
+  }
+  if (u.hostname === "drive.google.com") {
+    const m = u.pathname.match(/^\/(?:a\/[^/]+\/)?file\/(?:u\/\d+\/)?d\/([\w-]{10,})(?:\/|$)/);
+    const id = m ? m[1] : /^\/(open|uc)$/.test(u.pathname) ? u.searchParams.get("id") || "" : "";
+    return /^[\w-]{10,}$/.test(id) ? "https://drive.google.com/file/d/" + id + suffix : "";
+  }
+  return "";
+}
+
+function previewAttr(url, title) {
+  return getPreviewUrl(url) ? ` data-preview-title="${escapeHtml(title)}"` : "";
+}
+
+let previewOpener = null;
+
+function openPreview(url, title, opener) {
+  previewOpener = opener || null;
+  document.getElementById("preview-title").textContent = title;
+  document.getElementById("preview-open").href = normalizeSafeUrl(url);
+  document.getElementById("preview-loading").classList.remove("hidden");
+  document.getElementById("preview-frame").src = getPreviewUrl(url);
+  document.getElementById("preview-modal").classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+  document.getElementById("btn-close-preview").focus();
+}
+
+function closePreview() {
+  const modal = document.getElementById("preview-modal");
+  if (modal.classList.contains("hidden")) return;
+  modal.classList.add("hidden");
+  document.getElementById("preview-frame").removeAttribute("src");
+  document.body.style.overflow = "";
+  if (previewOpener && previewOpener.isConnected) previewOpener.focus();
+  previewOpener = null;
+}
+
+function initPreview() {
+  document.addEventListener("click", e => {
+    const a = e.target.closest("a[data-preview-title]");
+    // Ctrl・Shiftなどを押しながらのクリックは、従来どおり別タブで開く
+    if (!a || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    openPreview(a.href, a.getAttribute("data-preview-title"), a);
+  });
+  document.getElementById("preview-frame").addEventListener("load", () => document.getElementById("preview-loading").classList.add("hidden"));
+  document.getElementById("btn-close-preview").addEventListener("click", closePreview);
+  document.getElementById("preview-modal").addEventListener("click", e => { if (e.target.id === "preview-modal") closePreview(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closePreview(); });
 }
 
 // UTF-8対応Base64エンコード／デコード（チーム共有URL用）
@@ -2079,7 +2155,7 @@ function renderQuotaTrackerAndStats(events) {
       const dateStr = ev.actualDate ? ev.actualDate.slice(5).replace("-", "/") : ev.month + "月";
       if (ev.links.length > 0) {
         const firstUrl = normalizeSafeUrl(ev.links[0].url);
-        detailPills.push(`<a href="${escapeHtml(firstUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#E5F0EC] text-[#265347] font-bold hover:underline" title="${escapeHtml(ev.title)}">✅ ${escapeHtml(dateStr)} 済（📄記録↗）</a>`);
+        detailPills.push(`<a href="${escapeHtml(firstUrl)}"${previewAttr(firstUrl, ev.title)} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#E5F0EC] text-[#265347] font-bold hover:underline" title="${escapeHtml(ev.title)}">✅ ${escapeHtml(dateStr)} 済（📄記録${getPreviewUrl(firstUrl) ? "" : "↗"}）</a>`);
       } else {
         detailPills.push(`<button type="button" data-open-modal="${ev.id}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EFECE5] text-[#4A453E] hover:bg-[#E4DFD5]" title="クリックして議事録URLを登録">✅ ${escapeHtml(dateStr)} 済（URL未登録）</button>`);
       }
@@ -2199,7 +2275,7 @@ function buildEventCardHtml(ev) {
     const btns = ev.links.map(lk => {
       const safeUrl = normalizeSafeUrl(lk.url);
       const label = lk.label || lk.docType || "議事録・記録";
-      return `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#265347] text-white text-xs font-bold hover:bg-[#1d4037] transition shadow-sm">📄 ${escapeHtml(label)}を開く ↗</a>`;
+      return `<a href="${escapeHtml(safeUrl)}"${previewAttr(safeUrl, ev.title + "　" + label)} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#265347] text-white text-xs font-bold hover:bg-[#1d4037] transition shadow-sm">📄 ${escapeHtml(label)}${getPreviewUrl(safeUrl) ? "を読む" : "を開く ↗"}</a>`;
     }).join("");
     linksHtml = `<div class="flex flex-wrap items-center gap-1.5 pt-1">${btns}</div>`;
   } else if (ev.done) {
@@ -2317,7 +2393,7 @@ function renderLedgerAndPrintTable(events, matchesFilter) {
         : `<input type="date" class="quick-plan-date num-font text-[13px] px-2 py-1 rounded-lg border border-[#D5CFC2] bg-white" data-ev-id="${ev.id}" value="${escapeHtml(ev.planDate)}">`;
 
       const linksBtns = ev.links.map(lk =>
-        `<a href="${escapeHtml(normalizeSafeUrl(lk.url))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#265347] text-white text-[13px] font-bold hover:opacity-90 mr-1 mb-1">📄${escapeHtml(lk.label || lk.docType)}↗</a>`
+        `<a href="${escapeHtml(normalizeSafeUrl(lk.url))}"${previewAttr(lk.url, ev.title + "　" + (lk.label || lk.docType || "議事録"))} target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#265347] text-white text-[13px] font-bold hover:opacity-90 mr-1 mb-1">📄${escapeHtml(lk.label || lk.docType)}${getPreviewUrl(lk.url) ? "" : "↗"}</a>`
       ).join("");
 
       tr.innerHTML = `
@@ -3111,7 +3187,7 @@ function renderAuditSection() {
             <div class="text-[#696259] mt-0.5 leading-relaxed">${doc.desc}</div>
           </div>
         </label>
-        ${docUrl ? `<a href="${escapeHtml(docUrl)}" target="_blank" rel="noopener noreferrer" class="shrink-0 px-2.5 py-1 rounded-lg bg-[#265347] text-white text-[13px] font-bold hover:opacity-90">📄 開く ↗</a>` : ""}
+        ${docUrl ? `<a href="${escapeHtml(docUrl)}"${previewAttr(docUrl, doc.title)} target="_blank" rel="noopener noreferrer" class="shrink-0 px-2.5 py-1 rounded-lg bg-[#265347] text-white text-[13px] font-bold hover:opacity-90">📄 ${getPreviewUrl(docUrl) ? "読む" : "開く ↗"}</a>` : ""}
       </div>
       <div class="pl-6 flex items-center gap-1.5">
         <input type="url" class="base-doc-url-inp flex-1 px-2.5 py-1 rounded-lg border border-[#D5CFC2] bg-white text-[13px]" data-doc-id="${doc.id}" placeholder="GoogleドライブURLを貼り付けて自動保存..." value="${escapeHtml(docUrl)}">
@@ -4148,6 +4224,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initDriveFolderSettings();
   initModalControls();
   initConfirmSettings();
+  initPreview();
   initPortal();
   initAuditSection();
   initOverviewMode();
