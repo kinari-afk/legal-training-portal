@@ -280,7 +280,7 @@ body {
               📥 JSON保存
             </button>
             <label class="tap-btn px-2.5 py-1.5 rounded-xl border border-[#D5CFC2] bg-[#FAF9F5] hover:bg-[#EFECE5] text-[#4A453E] font-medium transition cursor-pointer" title="保存したJSONファイルを読み込みます">
-              📤 読込
+              📤 読み込み
               <input type="file" id="input-import-json" accept=".json" class="hidden">
             </label>
           </div>
@@ -4096,7 +4096,7 @@ function initSharePrintAndBackup() {
     window.print();
   });
 
-  // 3. JSONバックアップ保存・読込
+  // 3. JSONバックアップ保存・読み込み
   document.getElementById("btn-export-json").addEventListener("click", downloadBackupJson);
 
   document.getElementById("input-import-json").addEventListener("change", (e) => {
