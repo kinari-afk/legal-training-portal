@@ -2121,7 +2121,7 @@ function renderQuotaTrackerAndStats(events) {
   const doneEvents = events.filter(e => e.done).length;
   const scheduledEvents = events.filter(e => !e.done && e.planDate).length;
   const unscheduledEvents = events.filter(e => !e.done && !e.planDate).length;
-  const linkedEvents = events.filter(e => e.links.length > 0).length;
+  const linkedEvents = events.filter(e => e.links.some(lk => !isWritableForm(e, lk))).length;
   const pct = totalEvents > 0 ? Math.round((doneEvents / totalEvents) * 100) : 0;
 
   // ヒーロー円形プログレス更新
@@ -2387,7 +2387,7 @@ function renderLedgerAndPrintTable(events, matchesFilter) {
         <td class="border border-black py-1.5 px-2 text-center whitespace-nowrap">${escapeHtml(dateCol)}</td>
         <td class="border border-black py-1.5 px-2 text-center">${ev.done ? "実施済" : ev.planDate ? "予定済" : "未実施"}</td>
         <td class="border border-black py-1.5 px-2 text-center">${ev.followup ? "済" : "ー"}</td>
-        <td class="border border-black py-1.5 px-2 text-center">${ev.links.length > 0 ? "ドライブ登録済(" + ev.links.length + ")" : "ー"}</td>
+        <td class="border border-black py-1.5 px-2 text-center">${ev.links.some(lk => !isWritableForm(ev, lk)) ? "ドライブ登録済(" + ev.links.length + ")" : ev.links.length > 0 ? "用紙あり" : "ー"}</td>
       `;
       printTbody.appendChild(ptr);
     });
