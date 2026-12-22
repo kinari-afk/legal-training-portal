@@ -1,0 +1,2535 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>きなり 訪問看護・居宅介護支援 合同研修・訓練・議事録ポータル（2026年最新基準）</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+/* グラフ描画用コンテナ：高さ・最大幅を制限してレスポンシブ崩れを防止 */
+.chart-container {
+  position: relative;
+  width: 100%;
+  max-width: 680px;
+  margin-left: auto;
+  margin-right: auto;
+  height: 290px;
+  max-height: 360px;
+}
+@media (min-width: 768px) {
+  .chart-container {
+    height: 320px;
+  }
+}
+.chart-container.chart-container-sm {
+  max-width: 540px;
+  height: 235px;
+  max-height: 265px;
+}
+body {
+  background-color: #F7F5F0;
+  color: #2D2A26;
+  font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+}
+.nav-tab-active {
+  background-color: #2F5D50;
+  color: #FFFFFF;
+}
+.nav-tab-inactive {
+  background-color: #EFECE6;
+  color: #4A453E;
+}
+.nav-tab-inactive:hover {
+  background-color: #E3DED4;
+}
+.fade-in {
+  animation: fadeIn 0.2s ease-out;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media print {
+  header, .no-print {
+    display: none !important;
+  }
+  body {
+    background-color: #FFFFFF;
+  }
+}
+</style>
+</head>
+<body class="antialiased overflow-x-hidden">
+<!-- 配色テーマ: ウォームニュートラル（背景 #F7F5F0 / カード #FFFFFF / メイン深緑 #2F5D50 / アクセント赤茶 #B85C38 / サンド #EFECE6 / 文字 #2D2A26） -->
+<!-- アプリ構成: きなり（訪問看護ステーション・居宅介護支援事業所）の合同研修・訓練・委員会ポータル＆法定基準ナビゲーター（単一HTMLファイルSPA） -->
+<!-- 主要機能: (1)4月〜3月年度単位での規定回数充足トラッカー［実施済・予定済・未予定の可視化］ (2)未実施項目への予定日・時間・担当者入力 (3)Googleドライブの議事録・訓練記録・資料URL登録とワンクリック起動 (4)運営指導7書類マトリクス (5)加算試算プリセット -->
+<!-- 開発制約確認: 単一HTMLファイル構成・ベクター画像要素および外部図解ライブラリ不使用・全Canvas要素は.chart-container内に配置・日本語統一 -->
+
+<div class="min-h-screen flex flex-col">
+  <header class="bg-white border-b border-[#E3DED4] sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+          <div>
+            <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#2F5D50] tracking-wide mb-1">
+              <span class="bg-[#E6F0EC] px-2.5 py-0.5 rounded-full">訪看・居宅 合同運用ポータル</span>
+              <span class="bg-[#F6E8E2] text-[#B85C38] px-2.5 py-0.5 rounded-full">4月〜翌3月 年度管理</span>
+              <span class="bg-[#EFECE6] text-[#4A453E] px-2.5 py-0.5 rounded-full">Googleドライブ議事録連携</span>
+            </div>
+            <h1 class="text-lg sm:text-2xl font-bold text-[#2D2A26]">
+              きなり 訪問看護・居宅介護支援 研修・訓練・議事録ポータル
+            </h1>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs no-print">
+            <span id="storage-status-badge" class="px-2.5 py-1 rounded-lg bg-[#E6F0EC] text-[#2F5D50] font-semibold">✓ 自動保存有効</span>
+            <button type="button" id="btn-export-json" class="px-2.5 py-1 rounded-lg border border-[#D6CFC2] bg-[#FAF9F6] hover:bg-[#EFECE6] text-[#4A453E] font-medium transition" title="登録した予定・実施チェック・GoogleドライブURLをファイルに保存します">📥 データをJSON保存</button>
+            <label class="px-2.5 py-1 rounded-lg border border-[#D6CFC2] bg-[#FAF9F6] hover:bg-[#EFECE6] text-[#4A453E] font-medium transition cursor-pointer" title="保存したJSONデータを読み込みます（別PCとの共有にも使えます）">
+              📤 データ読込
+              <input type="file" id="input-import-json" accept=".json" class="hidden">
+            </label>
+          </div>
+        </div>
+
+        <nav class="flex flex-wrap gap-1.5 text-xs" aria-label="メインタブ切替">
+          <button type="button" data-nav="portal" class="nav-btn nav-tab-active px-3 py-2 rounded-lg font-semibold transition">🏠 運用ポータル（4〜3月・議事録・予定）</button>
+          <button type="button" data-nav="audit" class="nav-btn nav-tab-inactive px-3 py-2 rounded-lg font-semibold transition">🗂️ 運営指導・保存書類</button>
+          <button type="button" data-nav="overview" class="nav-btn nav-tab-inactive px-3 py-2 rounded-lg font-semibold transition">📊 基準概要</button>
+          <button type="button" data-nav="explorer" class="nav-btn nav-tab-inactive px-3 py-2 rounded-lg font-semibold transition">📋 法定要件一覧</button>
+          <button type="button" data-nav="simulator" class="nav-btn nav-tab-inactive px-3 py-2 rounded-lg font-semibold transition">🧮 加算試算</button>
+          <button type="button" data-nav="updates" class="nav-btn nav-tab-inactive px-3 py-2 rounded-lg font-semibold transition">⚖️ 法改正・実務</button>
+          <button type="button" data-nav="exempt" class="nav-btn nav-tab-inactive px-3 py-2 rounded-lg font-semibold transition">🚫 対象外整理</button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <!-- ==================== 1. 合同運用ポータルタブ（メイン画面） ==================== -->
+    <section id="tab-portal" class="tab-panel fade-in space-y-6">
+      <!-- 年度選択 ＆ Googleドライブ共通格納フォルダバー -->
+      <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <label for="fiscal-year-select" class="text-xs font-bold text-[#4A453E]">📅 管理対象年度（4月〜翌3月）：</label>
+              <select id="fiscal-year-select" class="px-3 py-1.5 rounded-xl border border-[#2F5D50] bg-[#E6F0EC] text-sm font-bold text-[#2F5D50] focus:outline-none focus:ring-2 focus:ring-[#2F5D50]">
+                <option value="2026">2026年度（2026年4月〜2027年3月）</option>
+                <option value="2027">2027年度（2027年4月〜2028年3月）</option>
+                <option value="2028">2028年度（2028年4月〜2029年3月）</option>
+                <option value="2025">2025年度（2025年4月〜2026年3月）</option>
+              </select>
+            </div>
+            <p class="text-xs text-[#6B645B]">
+              訪問看護ステーション・居宅介護支援事業所の合同開催をベースに、<strong>規定回数の達成状況・未実施分の予定日・Googleドライブ上の議事録リンク</strong>を一元管理します。
+            </p>
+          </div>
+
+          <!-- Googleドライブ親フォルダ ショートカット群 -->
+          <div class="flex flex-wrap items-center gap-2 bg-[#FAF9F6] p-3 rounded-xl border border-[#E3DED4]">
+            <div id="drive-folders-bar" class="flex flex-wrap items-center gap-2"></div>
+            <button type="button" id="btn-open-folder-settings" class="px-3 py-1.5 rounded-lg border border-[#D6CFC2] bg-white hover:bg-[#EFECE6] text-xs font-semibold text-[#4A453E] transition">
+              ⚙️ ドライブ格納フォルダURL設定
+            </button>
+          </div>
+        </div>
+
+        <!-- ドライブ親フォルダ設定ドロワー（開閉式） -->
+        <div id="folder-settings-drawer" class="hidden pt-3 border-t border-[#EFECE6] space-y-3">
+          <div class="text-xs font-bold text-[#2F5D50]">📁 Googleドライブ 共通格納フォルダURLの設定（設定するとワンクリック起動ボタンが表示されます）</div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div>
+              <label for="folder-url-main" class="block font-semibold text-[#4A453E] mb-1">① 研修・記録 親フォルダURL</label>
+              <input type="url" id="folder-url-main" placeholder="https://drive.google.com/drive/folders/..." class="w-full px-3 py-2 rounded-lg border border-[#D6CFC2] bg-white">
+            </div>
+            <div>
+              <label for="folder-url-minutes" class="block font-semibold text-[#4A453E] mb-1">② 委員会議事録フォルダURL（任意）</label>
+              <input type="url" id="folder-url-minutes" placeholder="https://drive.google.com/drive/folders/..." class="w-full px-3 py-2 rounded-lg border border-[#D6CFC2] bg-white">
+            </div>
+            <div>
+              <label for="folder-url-drills" class="block font-semibold text-[#4A453E] mb-1">③ 訓練・BCP記録フォルダURL（任意）</label>
+              <input type="url" id="folder-url-drills" placeholder="https://drive.google.com/drive/folders/..." class="w-full px-3 py-2 rounded-lg border border-[#D6CFC2] bg-white">
+            </div>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" id="btn-close-folder-settings" class="px-3 py-1.5 rounded-lg bg-[#EFECE6] text-xs font-semibold text-[#4A453E]">閉じる</button>
+            <button type="button" id="btn-save-folder-settings" class="px-4 py-1.5 rounded-lg bg-[#2F5D50] text-white text-xs font-semibold">保存する</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 年間KPIサマリーカード（5指標） -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-[#E3DED4] shadow-sm">
+          <div class="text-[11px] font-semibold text-[#6B645B]">✅ 法定・必須規定 クリア</div>
+          <div class="text-2xl font-bold text-[#2F5D50] mt-1" id="kpi-quota-cleared">0 / 11</div>
+          <div class="text-[11px] text-[#6B645B] mt-0.5" id="kpi-quota-sub">法定最低基準の充足数</div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#E3DED4] shadow-sm">
+          <div class="text-[11px] font-semibold text-[#6B645B]">🏁 実施済イベント数</div>
+          <div class="text-2xl font-bold text-[#2F5D50] mt-1" id="kpi-events-done">0 / 21</div>
+          <div class="text-[11px] text-[#6B645B] mt-0.5" id="kpi-events-pct">年間達成率 0%</div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#E3DED4] shadow-sm">
+          <div class="text-[11px] font-semibold text-[#6B645B]">🗓️ 未実施（予定入力済）</div>
+          <div class="text-2xl font-bold text-[#2F5D50] mt-1" id="kpi-events-scheduled">0 件</div>
+          <div class="text-[11px] text-[#6B645B] mt-0.5">具体的な開催予定日あり</div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#E8C5B8] bg-[#FDF8F6] shadow-sm">
+          <div class="text-[11px] font-semibold text-[#B85C38]">⚠️ 未実施（予定未入力）</div>
+          <div class="text-2xl font-bold text-[#B85C38] mt-1" id="kpi-events-unscheduled">21 件</div>
+          <div class="text-[11px] text-[#8C462A] mt-0.5">予定日の設定が必要</div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-[#E3DED4] shadow-sm col-span-2 sm:col-span-1">
+          <div class="text-[11px] font-semibold text-[#6B645B]">📄 議事録・記録URL登録</div>
+          <div class="text-2xl font-bold text-[#2F5D50] mt-1" id="kpi-links-registered">0 件</div>
+          <div class="text-[11px] text-[#6B645B] mt-0.5">ワンクリックで閲覧可能</div>
+        </div>
+      </div>
+
+      <!-- セクションA：4月〜3月 規定回数 充足・未完了トラッカー -->
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E3DED4] shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-[#2F5D50]">① 年間規定回数 充足・未完了トラッカー（何が済んでいて、何が終わっていないか）</h2>
+            <p class="text-xs text-[#6B645B] mt-0.5">
+              4月〜翌3月の1年間で必要な法定・推奨回数に対する<strong>「実施済」「予定済」「予定未入力」</strong>の一覧です。終わっていない項目は右側の<strong>「📅 予定を入れる」</strong>からすぐに予定登録できます。
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-1.5 shrink-0" id="quota-filter-bar">
+            <button type="button" data-q-filter="all" class="q-filter-btn bg-[#2F5D50] text-white px-3 py-1.5 rounded-lg text-xs font-semibold">すべて（11）</button>
+            <button type="button" data-q-filter="incomplete" class="q-filter-btn bg-[#EFECE6] text-[#4A453E] px-3 py-1.5 rounded-lg text-xs font-semibold">⏳ 未完了のみ</button>
+            <button type="button" data-q-filter="done" class="q-filter-btn bg-[#EFECE6] text-[#4A453E] px-3 py-1.5 rounded-lg text-xs font-semibold">✅ 規定達成済</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-8 overflow-x-auto border border-[#E3DED4] rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#EFECE6] text-[#4A453E] border-b border-[#D6CFC2]">
+                  <th class="py-2.5 px-3">法定・必須要件（訪看・居宅）</th>
+                  <th class="py-2.5 px-2 text-center whitespace-nowrap">規定回数</th>
+                  <th class="py-2.5 px-2 text-center whitespace-nowrap">実施済</th>
+                  <th class="py-2.5 px-2 text-center whitespace-nowrap">予定済</th>
+                  <th class="py-2.5 px-3">現在の状態・議事録／予定アクション</th>
+                </tr>
+              </thead>
+              <tbody id="quota-tracker-tbody" class="divide-y divide-[#EFECE6]"></tbody>
+            </table>
+          </div>
+
+          <div class="lg:col-span-4 bg-[#FAF9F6] rounded-xl p-4 border border-[#E3DED4] flex flex-col space-y-3">
+            <h3 class="text-xs font-bold text-[#2D2A26]">区分別の年間進捗（実施済／予定済／未定）</h3>
+            <div class="chart-container chart-container-sm">
+              <canvas id="calendarChart"></canvas>
+            </div>
+            <div class="p-3 rounded-lg bg-white border border-[#E3DED4] text-[11px] text-[#4A453E] leading-relaxed">
+              <strong class="text-[#2F5D50]">🏥🏢 合同開催の記録ルール：</strong><br>
+              訪問看護と居宅介護支援で一緒に実施した研修・訓練・委員会は、Googleドライブ上の議事録・報告書に<strong>両事業所名を明記</strong>し、参加者名簿と欠席者フォロー記録は所属が分かる形で保存します。
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- セクションB：4月〜3月 研修・訓練・委員会ポータル一覧（予定入力・実施チェック・議事録リンク） -->
+      <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-[#2F5D50]">② 4月〜3月 研修・訓練・委員会ポータル（実施チェック・予定入力・議事録リンク）</h2>
+            <p class="text-xs text-[#6B645B] mt-0.5">
+              未実施の項目はその場で<strong>予定日</strong>を入力でき、実施後はチェックを入れて<strong>Googleドライブの議事録・記録URL</strong>を登録するとワンクリックで開けます。
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-add-custom-event" class="px-3.5 py-2 rounded-xl bg-[#B85C38] text-white text-xs font-bold hover:opacity-90 transition shadow-sm">
+              ＋ 新規の研修・訓練・予定を追加
+            </button>
+            <button type="button" id="btn-reset-calendar" class="px-2.5 py-2 rounded-xl border border-[#E3DED4] text-xs text-[#8C462A] hover:bg-[#FDF8F6] transition">
+              年度リセット
+            </button>
+          </div>
+        </div>
+
+        <!-- 表示モード切替 ＆ 種別フィルタ -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1 border-t border-[#EFECE6]">
+          <div class="flex flex-wrap gap-1.5" id="portal-view-group">
+            <button type="button" data-p-view="months" class="p-view-btn bg-[#2F5D50] text-white px-3 py-1.5 rounded-lg text-xs font-semibold">📅 4月〜3月 月別表示</button>
+            <button type="button" data-p-view="incomplete" class="p-view-btn bg-[#EFECE6] text-[#4A453E] px-3 py-1.5 rounded-lg text-xs font-semibold">⏳ 未完了のみ（予定入力）</button>
+            <button type="button" data-p-view="unscheduled" class="p-view-btn bg-[#EFECE6] text-[#4A453E] px-3 py-1.5 rounded-lg text-xs font-semibold">⚠️ 予定日未設定のみ</button>
+            <button type="button" data-p-view="completed" class="p-view-btn bg-[#EFECE6] text-[#4A453E] px-3 py-1.5 rounded-lg text-xs font-semibold">✅ 実施済・議事録一覧</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5" id="cal-filter-group">
+            <span class="text-xs text-[#6B645B] mr-1">種別:</span>
+            <button type="button" data-cal-filter="all" class="cal-filter-btn bg-[#2F5D50] text-white px-2.5 py-1 rounded-lg text-xs font-medium">すべて</button>
+            <button type="button" data-cal-filter="研修" class="cal-filter-btn bg-[#EFECE6] text-[#4A453E] px-2.5 py-1 rounded-lg text-xs font-medium">📚 研修</button>
+            <button type="button" data-cal-filter="訓練" class="cal-filter-btn bg-[#EFECE6] text-[#4A453E] px-2.5 py-1 rounded-lg text-xs font-medium">🚨 訓練</button>
+            <button type="button" data-cal-filter="委員会" class="cal-filter-btn bg-[#EFECE6] text-[#4A453E] px-2.5 py-1 rounded-lg text-xs font-medium">🏛️ 委員会</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ポータルカード描画領域（4月〜3月グリッド または フィルタリスト） -->
+      <div id="calendar-months-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ==================== 2. 運営指導・保存書類チェックリストタブ ==================== -->
+    <section id="tab-audit" class="tab-panel hidden fade-in space-y-6">
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E3DED4] shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-[#2F5D50] mb-1">運営指導対策・保存必須書類7点セット＆常備規程ドライブリンク</h2>
+            <p class="text-sm leading-relaxed text-[#4A453E]">
+              運営指導（実地指導）で確認される常備規程・指針・BCP（GoogleドライブURL登録可）と、法定領域ごとの<strong>「7つの必須保存書類」</strong>の整備進捗を管理します。
+            </p>
+          </div>
+          <div class="bg-[#FDF8F6] border border-[#E8C5B8] rounded-xl px-4 py-2.5 text-xs text-[#8C462A] shrink-0">
+            <div class="font-bold">📌 保存期間の原則</div>
+            <div>国基準2年 ／ <strong>実務推奨：完結の日から5年間保存</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 基礎規定・指針・BCP整備チェック（ドライブURL登録対応） -->
+      <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-[#2F5D50]">① 常備必須の基本規程・指針・BCP・窓口チェック（Googleドライブリンク対応）</h3>
+            <p class="text-xs text-[#6B645B]">事業所の最新版ファイルのGoogleドライブURLを登録しておくと、運営指導時にすぐ開けます。</p>
+          </div>
+          <div class="text-sm font-bold text-[#2F5D50]" id="base-doc-stat">0 / 8 整備済</div>
+        </div>
+        <div id="base-docs-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- 運営指導に備えて保存しておく7書類マトリクス -->
+      <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-[#2F5D50]">② 領域別「運営指導で保存しておく7つの書類」整備マトリクス</h3>
+            <p class="text-xs text-[#6B645B]">対象年度（<span id="audit-fy-label" class="font-bold text-[#2D2A26]">2026年度</span>）における各領域の保存書類チェック表です。</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-sm font-bold text-[#2F5D50]" id="matrix-doc-stat">0 / 49（0%）</span>
+            <button type="button" id="btn-reset-audit" class="text-xs text-[#8C462A] hover:underline">書類チェック初期化</button>
+          </div>
+        </div>
+
+        <div class="w-full h-2.5 bg-[#EFECE6] rounded-full overflow-hidden">
+          <div id="audit-progress-bar" class="h-full bg-[#2F5D50] transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#EFECE6] text-[#4A453E] border-b border-[#D6CFC2]">
+                <th class="py-3 px-3 min-w-[180px]">対象領域・区分</th>
+                <th class="py-3 px-2 text-center">1.年間計画表</th>
+                <th class="py-3 px-2 text-center">2.所属別名簿</th>
+                <th class="py-3 px-2 text-center">3.研修/訓練資料</th>
+                <th class="py-3 px-2 text-center">4.実施報告書</th>
+                <th class="py-3 px-2 text-center">5.欠席フォロー</th>
+                <th class="py-3 px-2 text-center">6.委員会議事録</th>
+                <th class="py-3 px-2 text-center">7.全職員周知記録</th>
+                <th class="py-3 px-2 text-center">達成</th>
+              </tr>
+            </thead>
+            <tbody id="audit-matrix-tbody" class="divide-y divide-[#EFECE6]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- きなり固有の確認事項メモ -->
+      <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm space-y-4">
+        <div>
+          <h3 class="text-base font-bold text-[#B85C38]">③ きなり事業所固有の確認事項・条例ステータス管理（自動保存）</h3>
+          <p class="text-xs text-[#6B645B]">いちき串木野市条例・運営規程・届出加算・消防法区分の確認メモです。</p>
+        </div>
+        <div id="verify-items-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 基準概要タブ ==================== -->
+    <section id="tab-overview" class="tab-panel hidden fade-in space-y-6">
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E3DED4] shadow-sm">
+        <h2 class="text-lg font-bold text-[#2F5D50] mb-2">法定基準の全体像と合同運用ルール</h2>
+        <p class="text-sm leading-relaxed text-[#4A453E]">
+          訪問看護ステーションと居宅介護支援事業所に共通する<strong>基本の法定義務（最低年間回数）</strong>と、きなり推奨の<strong>年間計画（研修12回・法定訓練3回・統合3委員会6回）</strong>の比較ダッシュボードです。
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex bg-[#EFECE6] p-1 rounded-xl" role="group" aria-label="事業所切替">
+          <button type="button" data-office-mode="both" class="office-mode-btn bg-white text-[#2F5D50] shadow-sm px-4 py-1.5 rounded-lg text-sm font-semibold transition">両事業所合同</button>
+          <button type="button" data-office-mode="nursing" class="office-mode-btn text-[#4A453E] px-4 py-1.5 rounded-lg text-sm font-semibold transition">訪問看護のみ</button>
+          <button type="button" data-office-mode="careplan" class="office-mode-btn text-[#4A453E] px-4 py-1.5 rounded-lg text-sm font-semibold transition">居宅介護支援のみ</button>
+        </div>
+        <span id="overview-mode-note" class="text-xs text-[#6B645B]">表示中：きなり両事業所（訪問看護・居宅介護支援）合同運用ベース</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm">
+          <div class="text-xs font-semibold text-[#6B645B] mb-1">📚 法定・必須研修</div>
+          <div class="text-3xl font-bold text-[#2F5D50]" id="kpi-training">4<span class="text-base font-medium ml-1">法定 / 年12回計画</span></div>
+          <p class="text-xs text-[#6B645B] mt-2" id="kpi-training-note">虐待防止・感染症・BCP・カスハラ対策（＋訪看は医療安全を年1回必須化）</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm">
+          <div class="text-xs font-semibold text-[#6B645B] mb-1">🚨 必須法定訓練</div>
+          <div class="text-3xl font-bold text-[#2F5D50]" id="kpi-drill">2<span class="text-base font-medium ml-1">領域 / 年3回計画</span></div>
+          <p class="text-xs text-[#6B645B] mt-2">感染症（BCP一体実施）＋自然災害BCP（風水害・地震停電の2季節）</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm">
+          <div class="text-xs font-semibold text-[#6B645B] mb-1">🏛️ 法定・統合委員会</div>
+          <div class="text-3xl font-bold text-[#2F5D50]" id="kpi-committee">3<span class="text-base font-medium ml-1">統合委員会 / 年6回</span></div>
+          <p class="text-xs text-[#6B645B] mt-2" id="kpi-committee-note">虐待・身体拘束／感染症・BCP／医療安全・リスク（各年2回）</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-[#E8C5B8] bg-[#FDF8F6] shadow-sm">
+          <div class="text-xs font-semibold text-[#B85C38] mb-1">⚠️ 主な介護報酬減算リスク</div>
+          <div class="text-3xl font-bold text-[#B85C38]">各▲1<span class="text-base font-medium ml-1">%</span></div>
+          <p class="text-xs text-[#8C462A] mt-2">虐待防止措置未実施・BCP未策定／措置未実施（利用者全員対象）</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white rounded-2xl p-5 sm:p-6 border border-[#E3DED4] shadow-sm flex flex-col">
+          <h3 class="text-base font-bold text-[#2D2A26] mb-1">法令最低回数 vs きなり推奨計画回数（年間）</h3>
+          <p class="text-xs text-[#6B645B] mb-4">省令・通知上の最低基準と、運営指導対策を織り込んだ「きなり推奨回数」の比較です。</p>
+          <div class="chart-container flex-1">
+            <canvas id="overviewChart"></canvas>
+          </div>
+        </div>
+        <div class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 border border-[#E3DED4] shadow-sm space-y-3">
+          <h3 class="text-base font-bold text-[#2D2A26]">きなり合同開催の4大原則</h3>
+          <div class="p-3 rounded-xl bg-[#F7F5F0] border border-[#E3DED4] text-xs leading-relaxed">
+            <div class="font-bold text-[#2F5D50] mb-0.5">1. 統合3委員会（各年2回）で効率網羅</div>
+            ①虐待防止・身体拘束適正化委員会、②感染症・BCP対策委員会、③医療安全・リスクマネジメント委員会の3本柱で年6回開催します。
+          </div>
+          <div class="p-3 rounded-xl bg-[#F7F5F0] border border-[#E3DED4] text-xs leading-relaxed">
+            <div class="font-bold text-[#B85C38] mb-0.5">2. 2026年10月カスハラ防止措置は法的義務</div>
+            改正労働施策総合推進法により全事業主に義務化。年1回研修と方針・相談窓口周知を合同実施します。
+          </div>
+          <div class="p-3 rounded-xl bg-[#F7F5F0] border border-[#E3DED4] text-xs leading-relaxed">
+            <div class="font-bold text-[#2F5D50] mb-0.5">3. 訪問看護の医療安全管理研修を年1回必須化</div>
+            令和8年度診療報酬改定での安全管理体制確保義務に対応し、社内必須研修として実施します。
+          </div>
+          <div class="p-3 rounded-xl bg-[#F7F5F0] border border-[#E3DED4] text-xs leading-relaxed">
+            <div class="font-bold text-[#2F5D50] mb-0.5">4. Googleドライブ議事録は両事業所名を明記</div>
+            一緒に研修・訓練を行った記録には「訪問看護ステーションきなり／居宅介護支援事業所きなり」を併記し、所属別に出席・欠席フォローを残します。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. 要件一覧エクスプローラータブ ==================== -->
+    <section id="tab-explorer" class="tab-panel hidden fade-in space-y-6">
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E3DED4] shadow-sm">
+        <h2 class="text-lg font-bold text-[#2F5D50] mb-2">法定研修・訓練・委員会・必須会議 一覧エクスプローラー</h2>
+        <p class="text-sm leading-relaxed text-[#4A453E]">
+          訪問看護ステーションおよび居宅介護支援事業所の全法定項目＋きなり必須運用項目を検索・絞り込みできます。行をクリックすると根拠法令や新規採用時の取り扱いが表示されます。
+        </p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-[#E3DED4] shadow-sm space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div class="md:col-span-5">
+            <label for="search-input" class="sr-only">キーワード検索</label>
+            <input id="search-input" type="text" placeholder="キーワード検索（例：BCP、虐待、医療安全、カスハラ）" class="w-full px-3.5 py-2 rounded-xl border border-[#D6CFC2] bg-[#FAF9F6] text-sm focus:outline-none focus:ring-2 focus:ring-[#2F5D50]">
+          </div>
+          <div class="md:col-span-4 flex flex-wrap items-center gap-1.5" id="cat-filters">
+            <button type="button" data-cat="all" class="cat-btn bg-[#2F5D50] text-white px-3 py-1.5 rounded-lg text-xs font-medium">すべて</button>
+            <button type="button" data-cat="研修" class="cat-btn bg-[#EFECE6] text-[#4A453E] px-3 py-1.5 rounded-lg text-xs font-medium">研修</button>
+            <button type="button" data-cat="訓練" class="cat-btn bg-[#EFECE6] text-[#4A453E] px-3 py-1.5 rounded-lg text-xs font-medium">訓練</button>
+            <button type="button" data-cat="委員会" class="cat-btn bg-[#EFECE6] text-[#4A453E] px-3 py-1.5 rounded-lg text-xs font-medium">委員会</button>
+            <button type="button" data-cat="会議" class="cat-btn bg-[#EFECE6] text-[#4A453E] px-3 py-1.5 rounded-lg text-xs font-medium">会議</button>
+          </div>
+          <div class="md:col-span-3 flex items-center justify-end gap-1.5" id="office-filters">
+            <button type="button" data-office="all" class="off-btn bg-[#2F5D50] text-white px-2.5 py-1.5 rounded-lg text-xs font-medium">両種別</button>
+            <button type="button" data-office="訪問看護" class="off-btn bg-[#EFECE6] text-[#4A453E] px-2.5 py-1.5 rounded-lg text-xs font-medium">訪問看護</button>
+            <button type="button" data-office="居宅介護支援" class="off-btn bg-[#EFECE6] text-[#4A453E] px-2.5 py-1.5 rounded-lg text-xs font-medium">居宅介護支援</button>
+          </div>
+        </div>
+        <div class="text-xs text-[#6B645B]" id="explorer-count">表示件数：14件</div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-[#E3DED4] shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[#EFECE6] text-[#4A453E] text-xs font-bold border-b border-[#D6CFC2]">
+                  <th class="py-3 px-4">区分</th>
+                  <th class="py-3 px-4">項目名</th>
+                  <th class="py-3 px-4">対象</th>
+                  <th class="py-3 px-4">年間最低回数</th>
+                  <th class="py-3 px-4">減算等</th>
+                </tr>
+              </thead>
+              <tbody id="explorer-tbody" class="divide-y divide-[#EFECE6] text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <aside class="lg:col-span-4 bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm lg:sticky lg:top-32" id="detail-panel">
+          <div class="text-xs font-semibold text-[#6B645B] mb-2">選択項目の詳細情報</div>
+          <h3 id="detail-title" class="text-lg font-bold text-[#2F5D50] mb-2">項目をクリックしてください</h3>
+          <div id="detail-badges" class="flex flex-wrap gap-1.5 mb-4"></div>
+          <dl class="space-y-3 text-sm" id="detail-body"></dl>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 5. 加算シミュレータータブ ==================== -->
+    <section id="tab-simulator" class="tab-panel hidden fade-in space-y-6">
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E3DED4] shadow-sm space-y-3">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+          <h2 class="text-lg font-bold text-[#2F5D50]">加算・特定算定要件 年間開催負荷シミュレーター（きなりプリセット対応）</h2>
+          <span id="sim-save-indicator" class="text-xs font-semibold text-[#2F5D50] bg-[#E6F0EC] px-3 py-1 rounded-full self-start">✓ 選択状態を自動保存済み</span>
+        </div>
+        <p class="text-sm leading-relaxed text-[#4A453E]">
+          基本の運営基準に加えて、届出・算定している加算や療養費にチェックを入れると、<strong>年間で追加必須となる会議・研修・面会の回数</strong>がリアルタイムに集計されます。
+        </p>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <span class="text-xs font-bold text-[#4A453E]">クイック切替：</span>
+          <button type="button" id="preset-kinari" class="px-3 py-1.5 rounded-lg bg-[#2F5D50] text-white text-xs font-semibold hover:opacity-90 transition">⭐ きなりプリセット適用</button>
+          <button type="button" id="preset-save-custom" class="px-3 py-1.5 rounded-lg border border-[#2F5D50] text-[#2F5D50] bg-white text-xs font-semibold hover:bg-[#E6F0EC] transition">💾 現在の選択をきなりプリセットに登録</button>
+          <button type="button" id="preset-nursing" class="px-3 py-1.5 rounded-lg bg-[#EFECE6] text-[#4A453E] text-xs font-medium hover:bg-[#E3DED4] transition">🏥 訪看のみ</button>
+          <button type="button" id="preset-careplan" class="px-3 py-1.5 rounded-lg bg-[#EFECE6] text-[#4A453E] text-xs font-medium hover:bg-[#E3DED4] transition">🏢 居宅のみ</button>
+          <button type="button" id="preset-clear" class="px-3 py-1.5 rounded-lg bg-[#EFECE6] text-[#4A453E] text-xs font-medium hover:bg-[#E3DED4] transition">🔄 すべて解除</button>
+        </div>
+      </div>
+
+      <div id="kinou-overlap-alert" class="hidden bg-[#FDF8F6] border border-[#E8C5B8] rounded-2xl p-4 text-xs text-[#8C462A] leading-relaxed">
+        <strong>💡 機能強化型区分の重複選択に関するご注意：</strong>
+        現在「機能強化型 1・2」と「機能強化型 3・4」の両方にチェックが入っています。実際の届出はいずれか1区分となるため、届出区分のみにチェックを絞ると実開催回数がより正確になります。
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-6 space-y-4">
+          <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm space-y-3">
+            <h3 class="text-sm font-bold text-[#2F5D50]">🏥 訪問看護ステーションの加算・療養費</h3>
+            <label class="flex items-start gap-3 p-3 rounded-xl border border-[#E3DED4] hover:bg-[#FAF9F6] cursor-pointer">
+              <input type="checkbox" class="addon-check mt-1 accent-[#2F5D50]" data-id="teikyo">
+              <div class="text-xs">
+                <div class="font-bold text-[#2D2A26]">サービス提供体制強化加算（Ⅰ）（Ⅱ）</div>
+                <div class="text-[#6B645B] mt-0.5">おおむね月1回以上の会議（＋年12回）＋全看護師等の個別研修計画・実施</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-3 p-3 rounded-xl border border-[#E3DED4] hover:bg-[#FAF9F6] cursor-pointer">
+              <input type="checkbox" class="addon-check mt-1 accent-[#2F5D50]" data-id="kinou12">
+              <div class="text-xs">
+                <div class="font-bold text-[#2D2A26]">機能強化型訪問看護管理療養費 1・2</div>
+                <div class="text-[#6B645B] mt-0.5">地域における人材育成のための研修実施（直近1年間に実績：＋年1回以上）</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-3 p-3 rounded-xl border border-[#E3DED4] hover:bg-[#FAF9F6] cursor-pointer">
+              <input type="checkbox" class="addon-check mt-1 accent-[#2F5D50]" data-id="kinou34">
+              <div class="text-xs">
+                <div class="font-bold text-[#2D2A26]">機能強化型訪問看護管理療養費 3・4（4は令和8年新設）</div>
+                <div class="text-[#6B645B] mt-0.5">地域向け研修（＋年2回以上）＋機能強化型4は連携機関面会（＋年3回以上）</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-3 p-3 rounded-xl border border-[#E3DED4] hover:bg-[#FAF9F6] cursor-pointer">
+              <input type="checkbox" class="addon-check mt-1 accent-[#2F5D50]" data-id="seishin">
+              <div class="text-xs">
+                <div class="font-bold text-[#2D2A26]">精神科訪問看護基本療養費 / 専門管理加算</div>
+                <div class="text-[#6B645B] mt-0.5">該当職員の要件研修修了（精神科20時間以上／専門研修600時間以上等）</div>
+              </div>
+            </label>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm space-y-3">
+            <h3 class="text-sm font-bold text-[#2F5D50]">🏢 居宅介護支援事業所の加算</h3>
+            <label class="flex items-start gap-3 p-3 rounded-xl border border-[#E3DED4] hover:bg-[#FAF9F6] cursor-pointer">
+              <input type="checkbox" class="addon-check mt-1 accent-[#2F5D50]" data-id="tokutei">
+              <div class="text-xs">
+                <div class="font-bold text-[#2D2A26]">特定事業所加算（Ⅰ）（Ⅱ）（Ⅲ）（A）</div>
+                <div class="text-[#6B645B] mt-0.5">おおむね週1回以上の会議（＋年52回）＋個別計画研修＋他法人共同事例検討会＋他制度事例検討会参加</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 space-y-4">
+          <div class="grid grid-cols-3 gap-3">
+            <div class="bg-white rounded-2xl p-4 border border-[#E3DED4] text-center shadow-sm">
+              <div class="text-xs text-[#6B645B]">最低＋加算研修（回/年）</div>
+              <div class="text-2xl font-bold text-[#2F5D50] mt-1" id="sim-training-total">4</div>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-[#E3DED4] text-center shadow-sm">
+              <div class="text-xs text-[#6B645B]">法定訓練（回/年）</div>
+              <div class="text-2xl font-bold text-[#2F5D50] mt-1" id="sim-drill-total">2</div>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-[#E3DED4] text-center shadow-sm">
+              <div class="text-xs text-[#6B645B]">委員会・定例会議</div>
+              <div class="text-2xl font-bold text-[#B85C38] mt-1" id="sim-meeting-total">3</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm">
+            <h3 class="text-sm font-bold text-[#2D2A26] mb-3">基本義務 vs 加算追加分の年間最低回数内訳</h3>
+            <div class="chart-container">
+              <canvas id="simulatorChart"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm">
+            <h3 class="text-sm font-bold text-[#2D2A26] mb-2">選択中の加算に伴う必須ドキュメント</h3>
+            <ul id="sim-docs-list" class="text-xs text-[#4A453E] space-y-1.5 list-disc list-inside"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 6. 法改正・実務タブ ==================== -->
+    <section id="tab-updates" class="tab-panel hidden fade-in space-y-6">
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E3DED4] shadow-sm">
+        <h2 class="text-lg font-bold text-[#2F5D50] mb-2">2024〜2027年 法改正タイムラインと実務効率化ルール</h2>
+        <p class="text-sm leading-relaxed text-[#4A453E]">
+          2026年12月時点で、高齢者虐待防止・BCP・医療保険の運営規程記載・安全管理体制確保・<strong>カスハラ防止措置（2026年10月施行）はすべて法的義務化</strong>されています。さらに2027年12月にはケアマネジャー個人の法定研修制度の大改正が控えています。
+        </p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E3DED4] shadow-sm">
+        <h3 class="text-base font-bold text-[#2D2A26] mb-4">主要法令・報酬改定スケジュール</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="p-4 rounded-xl bg-[#F7F5F0] border-l-4 border-[#6B645B]">
+            <div class="text-xs font-bold text-[#6B645B]">2024年4月〜2025年4月</div>
+            <div class="text-sm font-bold text-[#2D2A26] mt-1">虐待防止・BCP完全適用</div>
+            <p class="text-xs text-[#4A453E] mt-2">医療保険BCP義務化（2024/4）。介護BCP未策定減算（▲1%）の経過措置終了（2025/4）。</p>
+          </div>
+          <div class="p-4 rounded-xl bg-[#F7F5F0] border-l-4 border-[#2F5D50]">
+            <div class="text-xs font-bold text-[#2F5D50]">2026年6月（施行済）</div>
+            <div class="text-sm font-bold text-[#2D2A26] mt-1">令和8年診療報酬改定</div>
+            <p class="text-xs text-[#4A453E] mt-2">医療保険の運営規程への虐待防止記載および安全管理体制の確保が義務化。機能強化型4の新設、訪問開始/終了時刻や残薬確認の明確化。</p>
+          </div>
+          <div class="p-4 rounded-xl bg-[#FDF8F6] border-l-4 border-[#B85C38]">
+            <div class="text-xs font-bold text-[#B85C38]">2026年10月1日（施行済）</div>
+            <div class="text-sm font-bold text-[#2D2A26] mt-1">カスハラ防止措置 法的義務化</div>
+            <p class="text-xs text-[#4A453E] mt-2">改正労働施策総合推進法により、全事業主に方針明確化・周知・相談窓口・事後対応・不利益取扱い禁止が完全義務化。</p>
+          </div>
+          <div class="p-4 rounded-xl bg-[#F0F5F3] border-l-4 border-[#2F5D50]">
+            <div class="text-xs font-bold text-[#2F5D50]">2027年12月1日（予定）</div>
+            <div class="text-sm font-bold text-[#2D2A26] mt-1">ケアマネ更新制廃止・改正</div>
+            <p class="text-xs text-[#4A453E] mt-2">事業者に「従事/非従事届（10日以内予定）」と「勤務時間内受講等の措置義務」を新設。違反時は勧告・公表・命令。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E3DED4] shadow-sm space-y-3">
+          <h3 class="text-base font-bold text-[#2F5D50]">負担を減らす「効率化4ルール」</h3>
+          <div class="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E3DED4] text-xs leading-relaxed">
+            <strong class="text-[#2D2A26]">① 感染症対策と感染症BCPの一体的実施</strong><br>
+            目的と内容を満たせば、研修・訓練を別日に分けず同時に実施できます（きなり計画では10月訓練で一体実施）。
+          </div>
+          <div class="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E3DED4] text-xs leading-relaxed">
+            <strong class="text-[#2D2A26]">② 訪看・居宅の合同開催とオンライン活用</strong><br>
+            両事業所の合同開催、テレビ電話開催が可能。ただし両事業所名を明記し、議題・議事録は各委員会の内容が判別できるよう書き分けます。
+          </div>
+          <div class="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E3DED4] text-xs leading-relaxed">
+            <strong class="text-[#2D2A26]">③ 欠席者・非常勤職員のフォロー記録</strong><br>
+            全従業者（非常勤含む）が対象。欠席者には資料回覧・動画視聴等の確認日・理解記録を所属別に残します。
+          </div>
+          <div class="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E3DED4] text-xs leading-relaxed">
+            <strong class="text-[#2D2A26]">④ 記録の保存期間（国基準2年 vs 自治体条例5年）</strong><br>
+            介護報酬の返還時効（5年）に合わせ、条例で5年保存（起算日は「完結の日」）とする自治体が多数。Googleドライブ上で年度別に5年以上保管します。
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E3DED4] shadow-sm space-y-3">
+          <h3 class="text-base font-bold text-[#B85C38]">2027年12月 ケアマネ法定研修改正の再編見込み</h3>
+          <p class="text-xs text-[#6B645B]">令和8年秋時点の省令案・部会案に基づく、オンライン・オンデマンド分割受講方式への再編内容です。</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#EFECE6] text-[#4A453E]">
+                  <th class="py-2.5 px-3">研修区分</th>
+                  <th class="py-2.5 px-3">予定時間数</th>
+                  <th class="py-2.5 px-3">対象・備考</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#EFECE6]">
+                <tr><td class="py-2.5 px-3 font-semibold">初任研修</td><td class="py-2.5 px-3">42時間以上</td><td class="py-2.5 px-3">新規実務従事者</td></tr>
+                <tr><td class="py-2.5 px-3 font-semibold">定期研修</td><td class="py-2.5 px-3">32時間以上</td><td class="py-2.5 px-3">5年区切り（離職・育休は除外）</td></tr>
+                <tr><td class="py-2.5 px-3 font-semibold">主任定期研修</td><td class="py-2.5 px-3">46時間以上</td><td class="py-2.5 px-3">主任研修修了後最初の5年間不要</td></tr>
+                <tr><td class="py-2.5 px-3 font-semibold">復職支援研修</td><td class="py-2.5 px-3">15.5時間以上</td><td class="py-2.5 px-3">3年以上離職後の復帰時</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="text-[11px] text-[#6B645B] bg-[#FAF9F6] p-3 rounded-lg border border-[#E3DED4]">
+            ※施行日（2027年12月1日予定）より前に現行の有効期間が満了するケアマネジャーは、従来どおり更新研修の受講が必須です。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 7. 対象外整理タブ ==================== -->
+    <section id="tab-exempt" class="tab-panel hidden fade-in space-y-6">
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E3DED4] shadow-sm">
+        <h2 class="text-lg font-bold text-[#2F5D50] mb-2">誤解しやすい「基準上の義務対象外」項目チェック</h2>
+        <p class="text-sm leading-relaxed text-[#4A453E]">
+          特別養護老人ホームなどの「施設系・居住系基準」と混同しやすい項目です。訪問看護・居宅介護支援の介護保険運営基準上は単体での委員会設置義務等はありませんが、きなりでは統合3委員会へ無理なく組み込んで運用します。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold bg-[#EFECE6] text-[#4A453E] px-2.5 py-0.5 rounded-full">単体義務対象外</span>
+            <span>🔒</span>
+          </div>
+          <h3 class="text-sm font-bold text-[#2D2A26] mb-1">身体拘束適正化委員会・年2回研修</h3>
+          <p class="text-xs text-[#4A453E] leading-relaxed">
+            原則禁止と「やむを得ず実施した場合の記録義務」は適用されますが、委員会・指針・定期研修および未実施減算は対象外。きなりでは「虐待防止・身体拘束適正化委員会」へ統合して運用します。
+          </p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold bg-[#EFECE6] text-[#4A453E] px-2.5 py-0.5 rounded-full">単体義務対象外</span>
+            <span>⚠️</span>
+          </div>
+          <h3 class="text-sm font-bold text-[#2D2A26] mb-1">事故発生防止検討委員会</h3>
+          <p class="text-xs text-[#4A453E] leading-relaxed">
+            施設系基準で義務付けられる委員会であり、訪問系・居宅系では設置義務はありません。きなりでは「医療安全・リスクマネジメント委員会」に統合しヒヤリハット分析を行います。
+          </p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold bg-[#EFECE6] text-[#4A453E] px-2.5 py-0.5 rounded-full">義務対象外</span>
+            <span>⚙️</span>
+          </div>
+          <h3 class="text-sm font-bold text-[#2D2A26] mb-1">生産性向上推進委員会</h3>
+          <p class="text-xs text-[#4A453E] leading-relaxed">
+            施設系・居住系サービス等で義務化された委員会であり、訪問看護・居宅介護支援は対象外です。
+          </p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold bg-[#EFECE6] text-[#4A453E] px-2.5 py-0.5 rounded-full">義務対象外</span>
+            <span>🧠</span>
+          </div>
+          <h3 class="text-sm font-bold text-[#2D2A26] mb-1">認知症介護基礎研修</h3>
+          <p class="text-xs text-[#4A453E] leading-relaxed">
+            医療・福祉資格を持たず直接介護を行う職員が対象のため、看護職・リハ職・ケアマネジャーで構成される両事業所は対象外です。
+          </p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold bg-[#F6E8E2] text-[#B85C38] px-2.5 py-0.5 rounded-full">きなり年1回必須方針</span>
+            <span>🩺</span>
+          </div>
+          <h3 class="text-sm font-bold text-[#2D2A26] mb-1">医療法上の医療安全管理研修・委員会</h3>
+          <p class="text-xs text-[#4A453E] leading-relaxed">
+            医療法施行規則の対象は病院・診療所等のみですが、令和8年度改定で安全管理体制確保が義務化されたため、きなりでは年1回必須研修＋統合委員会（年2回）として運用します。
+          </p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-[#E3DED4] shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold bg-[#E6F0EC] text-[#2F5D50] px-2.5 py-0.5 rounded-full">1人ケアマネ特例</span>
+            <span>👤</span>
+          </div>
+          <h3 class="text-sm font-bold text-[#2D2A26] mb-1">感染対策委員会（従業者1名のみ）</h3>
+          <p class="text-xs text-[#4A453E] leading-relaxed">
+            居宅介護支援で従業者1名の場合、指針整備済みであれば開催省略可（併設訪看との合同開催を推奨）。一方、<strong>虐待防止検討委員会・各種研修訓練は1人でも省略不可</strong>です。
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 予定入力・実施チェック・GoogleドライブURL登録モーダル ==================== -->
+  <div id="event-edit-modal" class="fixed inset-0 z-50 hidden bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-[#E3DED4] shadow-xl p-5 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-[#EFECE6] pb-3">
+        <div>
+          <span id="modal-header-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#E6F0EC] text-[#2F5D50]">予定・記録の編集</span>
+          <h3 id="modal-header-title" class="text-base sm:text-lg font-bold text-[#2D2A26] mt-1">研修・訓練・委員会の詳細設定</h3>
+        </div>
+        <button type="button" id="btn-close-modal" class="text-sm font-bold text-[#6B645B] hover:text-[#2D2A26] px-2.5 py-1 rounded-lg bg-[#EFECE6]">✕ 閉じる</button>
+      </div>
+
+      <input type="hidden" id="modal-ev-id">
+
+      <!-- 基本情報（タイトル・種別・規定カウント紐付け・開催月・合同区分） -->
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+        <div class="sm:col-span-8">
+          <label for="modal-ev-title" class="block font-bold text-[#4A453E] mb-1">タイトル（研修・訓練・委員会名）</label>
+          <input type="text" id="modal-ev-title" class="w-full px-3 py-2 rounded-xl border border-[#D6CFC2] bg-[#FAF9F6] text-sm font-semibold text-[#2D2A26]">
+        </div>
+        <div class="sm:col-span-4">
+          <label for="modal-ev-month" class="block font-bold text-[#4A453E] mb-1">開催月（4月〜翌3月）</label>
+          <select id="modal-ev-month" class="w-full px-3 py-2 rounded-xl border border-[#D6CFC2] bg-[#FAF9F6] text-xs font-bold text-[#2D2A26]">
+            <option value="4">4月</option>
+            <option value="5">5月</option>
+            <option value="6">6月</option>
+            <option value="7">7月</option>
+            <option value="8">8月</option>
+            <option value="9">9月</option>
+            <option value="10">10月</option>
+            <option value="11">11月</option>
+            <option value="12">12月</option>
+            <option value="1">翌年 1月</option>
+            <option value="2">翌年 2月</option>
+            <option value="3">翌年 3月</option>
+          </select>
+        </div>
+
+        <div class="sm:col-span-4">
+          <label for="modal-ev-type" class="block font-bold text-[#4A453E] mb-1">種別</label>
+          <select id="modal-ev-type" class="w-full px-3 py-2 rounded-xl border border-[#D6CFC2] bg-[#FAF9F6]">
+            <option value="研修">📚 研修</option>
+            <option value="訓練">🚨 訓練</option>
+            <option value="委員会">🏛️ 委員会</option>
+          </select>
+        </div>
+        <div class="sm:col-span-4">
+          <label for="modal-ev-quota" class="block font-bold text-[#4A453E] mb-1">充当する年間規定項目</label>
+          <select id="modal-ev-quota" class="w-full px-3 py-2 rounded-xl border border-[#D6CFC2] bg-[#FAF9F6]"></select>
+        </div>
+        <div class="sm:col-span-4">
+          <label for="modal-ev-joint" class="block font-bold text-[#4A453E] mb-1">開催事業所区分</label>
+          <select id="modal-ev-joint" class="w-full px-3 py-2 rounded-xl border border-[#D6CFC2] bg-[#FAF9F6] font-semibold text-[#2F5D50]">
+            <option value="訪看・居宅 合同">🏥🏢 訪看・居宅 合同開催</option>
+            <option value="訪問看護のみ">🏥 訪問看護のみ</option>
+            <option value="居宅介護支援のみ">🏢 居宅介護支援のみ</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 予定入力エリア（未実施分のスケジュール管理） -->
+      <div class="p-4 rounded-xl bg-[#FAF9F6] border border-[#E3DED4] space-y-3">
+        <div class="text-xs font-bold text-[#2F5D50]">🗓️ 予定スケジュール（まだ終わっていない項目の予定入れ）</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div>
+            <label for="modal-plan-date" class="block font-semibold text-[#4A453E] mb-1">開催予定日</label>
+            <input type="date" id="modal-plan-date" class="w-full px-3 py-2 rounded-lg border border-[#D6CFC2] bg-white">
+          </div>
+          <div>
+            <label for="modal-plan-time" class="block font-semibold text-[#4A453E] mb-1">予定時間帯（任意）</label>
+            <input type="text" id="modal-plan-time" placeholder="例：13:30〜14:15" class="w-full px-3 py-2 rounded-lg border border-[#D6CFC2] bg-white">
+          </div>
+          <div>
+            <label for="modal-assignee" class="block font-semibold text-[#4A453E] mb-1">進行担当・講師（任意）</label>
+            <input type="text" id="modal-assignee" placeholder="例：管理者・感染担当者" class="w-full px-3 py-2 rounded-lg border border-[#D6CFC2] bg-white">
+          </div>
+        </div>
+      </div>
+
+      <!-- 実施完了チェックエリア -->
+      <div class="p-4 rounded-xl bg-[#F4F8F6] border border-[#B8D4C9] space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="flex items-center gap-2.5 cursor-pointer">
+            <input type="checkbox" id="modal-done-check" class="accent-[#2F5D50] w-5 h-5">
+            <span class="text-sm font-bold text-[#2F5D50]">✅ この研修・訓練・委員会を「実施済」にする</span>
+          </label>
+          <div class="flex items-center gap-2 text-xs">
+            <label for="modal-actual-date" class="font-semibold text-[#4A453E]">実施日：</label>
+            <input type="date" id="modal-actual-date" class="px-2.5 py-1.5 rounded-lg border border-[#D6CFC2] bg-white">
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 pt-1 border-t border-[#D7E8E1] text-xs">
+          <label class="flex items-center gap-2 cursor-pointer text-[#2D2A26]">
+            <input type="checkbox" id="modal-followup-check" class="accent-[#B85C38] w-4 h-4">
+            <span>欠席者・非常勤スタッフへの資料回覧／動画フォロー完了</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Googleドライブ 議事録・訓練記録・資料リンク登録エリア -->
+      <div class="p-4 rounded-xl bg-white border-2 border-[#2F5D50]/30 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold text-[#2F5D50]">📄 Googleドライブ 議事録・訓練記録・資料URL（クリックで開けるリンク）</div>
+            <p class="text-[11px] text-[#6B645B]">Googleドキュメント・スプレッドシート・PDF・ドライブフォルダの共有リンクを複数登録できます。</p>
+          </div>
+          <button type="button" id="btn-add-link-row" class="px-2.5 py-1 rounded-lg bg-[#E6F0EC] text-[#2F5D50] text-xs font-bold hover:bg-[#d5e6df] transition">＋ リンク欄を追加</button>
+        </div>
+        <div id="modal-links-container" class="space-y-2"></div>
+      </div>
+
+      <!-- 備考・実施メモ -->
+      <div class="text-xs">
+        <label for="modal-ev-memo" class="block font-bold text-[#4A453E] mb-1">内容・議題メモ（任意）</label>
+        <textarea id="modal-ev-memo" rows="2" class="w-full px-3 py-2 rounded-xl border border-[#D6CFC2] bg-[#FAF9F6]" placeholder="例：訪看6名・居宅2名参加。欠席1名は翌週録画視聴予定。"></textarea>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#EFECE6]">
+        <div>
+          <button type="button" id="btn-delete-custom-ev" class="hidden px-3 py-2 rounded-xl bg-[#FDF8F6] border border-[#E8C5B8] text-[#B85C38] text-xs font-bold hover:bg-[#f7ebe6]">🗑 この追加項目を削除</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-cancel-modal" class="px-4 py-2 rounded-xl bg-[#EFECE6] text-[#4A453E] text-xs font-bold hover:bg-[#E3DED4]">キャンセル</button>
+          <button type="button" id="btn-save-modal" class="px-5 py-2 rounded-xl bg-[#2F5D50] text-white text-xs font-bold hover:opacity-90 shadow-sm">保存して反映</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="bg-white border-t border-[#E3DED4] mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-[#6B645B]">
+      <div>きなり（訪問看護ステーション・居宅介護支援事業所）合同研修・訓練・議事録ポータル</div>
+      <div>※別PCと進捗・ドライブURLを共有する際は右上の「📥 データをJSON保存 / 📤 データ読込」をご活用ください</div>
+    </div>
+  </footer>
+</div>
+
+<script>
+// ==================== ローカルストレージ管理キー ====================
+const STORAGE_KEYS = {
+  addons: "kinari_legal_spa_addons_v1",
+  customPreset: "kinari_legal_spa_custom_preset_v1",
+  calendar: "kinari_legal_spa_calendar_v1",
+  customEvents: "kinari_legal_spa_custom_events_v1",
+  driveFolders: "kinari_legal_spa_drive_folders_v1",
+  auditBase: "kinari_legal_spa_audit_base_v1",
+  auditBaseUrls: "kinari_legal_spa_audit_base_urls_v1",
+  auditMatrix: "kinari_legal_spa_audit_matrix_v1",
+  verifyItems: "kinari_legal_spa_verify_v1",
+  fiscalYear: "kinari_legal_spa_fy_v1"
+};
+
+const DEFAULT_KINARI_PRESET = ["teikyo", "kinou12", "kinou34", "seishin", "tokutei"];
+
+// 安全なストレージ読み書きヘルパー
+function loadStorage(key, fallback) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw);
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function saveStorage(key, value) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+    const badge = document.getElementById("storage-status-badge");
+    if (badge) {
+      badge.textContent = "✓ 自動保存済（" + new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }) + "）";
+    }
+    return true;
+  } catch (e) {
+    const badge = document.getElementById("storage-status-badge");
+    if (badge) {
+      badge.textContent = "⚠ 一時表示モード";
+    }
+    return false;
+  }
+}
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// 安全な外部URL正規化（Googleドライブ等のリンク用）
+function normalizeSafeUrl(rawUrl) {
+  const trimmed = String(rawUrl || "").trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) return "";
+  return "https://" + trimmed;
+}
+
+// ==================== 年間規定回数マスター（4月〜3月の1年間で達成すべき11要件） ====================
+const STATUTORY_QUOTAS = [
+  { id: "q-abuse-tr", type: "研修", name: "高齢者虐待防止研修", legalMin: 1, targetCount: 1, riskBadge: "法定必須・未実施▲1%" },
+  { id: "q-infect-tr", type: "研修", name: "感染症予防・まん延防止研修", legalMin: 1, targetCount: 1, riskBadge: "法定必須" },
+  { id: "q-bcp-dis-tr", type: "研修", name: "自然災害BCP研修", legalMin: 1, targetCount: 1, riskBadge: "法定必須・未実施▲1%" },
+  { id: "q-bcp-inf-tr", type: "研修", name: "感染症BCP研修", legalMin: 1, targetCount: 1, riskBadge: "法定必須・未実施▲1%" },
+  { id: "q-harass-tr", type: "研修", name: "カスハラ・ハラスメント防止研修", legalMin: 1, targetCount: 1, riskBadge: "2026/10法的義務" },
+  { id: "q-safety-tr", type: "研修", name: "医療安全管理研修（きなり必須）", legalMin: 1, targetCount: 1, riskBadge: "令和8改定・きなり必須" },
+  { id: "q-quality-tr", type: "研修", name: "資質向上・個別計画連動研修（月例）", legalMin: 1, targetCount: 6, riskBadge: "基準・加算要件（計画6回）" },
+  { id: "q-infect-dr", type: "訓練", name: "感染症対策訓練（感染症BCP一体）", legalMin: 1, targetCount: 1, riskBadge: "法定必須・▲1%リスク" },
+  { id: "q-bcp-dis-dr", type: "訓練", name: "自然災害BCP訓練（風水害・地震）", legalMin: 1, targetCount: 2, riskBadge: "法定最低1回／きなり計画2回" },
+  { id: "q-infect-cm", type: "委員会", name: "感染症・BCP対策委員会（感染対策委）", legalMin: 2, targetCount: 2, riskBadge: "法定必須（年2回以上）" },
+  { id: "q-abuse-cm", type: "委員会", name: "虐待防止・身体拘束適正化委員会", legalMin: 1, targetCount: 2, riskBadge: "法定▲1%（推奨年2回）" },
+  { id: "q-safety-cm", type: "委員会", name: "医療安全・リスクマネジメント委員会", legalMin: 1, targetCount: 2, riskBadge: "きなり統合委員会（年2回）" }
+];
+
+// ==================== きなり標準年間計画イベント（4月〜翌3月：計21件） ====================
+const DEFAULT_ANNUAL_EVENTS = [
+  { id: "m04-tr", defaultMonth: 4, type: "研修", quotaId: "q-abuse-tr", badge: "法定必須・▲1%", title: "高齢者虐待防止・身体拘束適正化・権利擁護研修", defaultJoint: "訪看・居宅 合同", desc: "虐待の5類型、不適切ケア防止、やむを得ない身体拘束の3要件と記録義務（※新規採用者にも随時実施）" },
+  { id: "m05-tr", defaultMonth: 5, type: "研修", quotaId: "q-quality-tr", badge: "資質・法令", title: "個人情報保護・秘密保持・SNS／ICTセキュリティ研修", defaultJoint: "訪看・居宅 合同", desc: "利用者・家族の個人情報同意、端末紛失防止、SNS・チャットツール利用時の情報漏えい対策" },
+  { id: "m05-cm", defaultMonth: 5, type: "委員会", quotaId: "q-abuse-cm", badge: "統合委員会①（上期）", title: "虐待防止・身体拘束適正化委員会（第1回）", defaultJoint: "訪看・居宅 合同", desc: "年間計画確認、指針点検、ヒヤリ事例・権利擁護チェックリスト振り返り、全職員への周知" },
+  { id: "m06-tr", defaultMonth: 6, type: "研修", quotaId: "q-bcp-dis-tr", badge: "法定必須・▲1%", title: "自然災害BCP（業務継続計画）研修", defaultJoint: "訪看・居宅 合同", desc: "風水害・豪雨・停電時の参集基準、優先訪問利用者の分類、医療機器・連絡手段の確保手順" },
+  { id: "m06-dr", defaultMonth: 6, type: "訓練", quotaId: "q-bcp-dis-dr", badge: "法定訓練①", title: "自然災害BCP訓練（梅雨・台風・風水害想定シミュレーション）", defaultJoint: "訪看・居宅 合同", desc: "スタッフ安否確認テスト、道路寸断時の訪問ルート変更・利用者安否確認の机上＆通信訓練" },
+  { id: "m07-tr", defaultMonth: 7, type: "研修", quotaId: "q-infect-tr", badge: "法定必須", title: "感染症の予防及びまん延防止研修", defaultJoint: "訪看・居宅 合同", desc: "標準予防策、手指衛生、PPE着脱手順、訪問宅への持ち込み・持ち出し防止策" },
+  { id: "m07-cm", defaultMonth: 7, type: "委員会", quotaId: "q-infect-cm", badge: "統合委員会②（上期）", title: "感染症・BCP対策委員会（第1回）", defaultJoint: "訪看・居宅 合同", desc: "上期の感染症発生動向共有、6月災害BCP訓練の課題反映・計画見直し、備蓄品点検" },
+  { id: "m08-tr", defaultMonth: 8, type: "研修", quotaId: "q-safety-tr", badge: "きなり必須・改定対応", title: "医療安全管理・ヒヤリハット・薬剤（残薬確認）研修", defaultJoint: "訪看・居宅 合同", desc: "令和8年診療報酬改定の安全管理体制確保に対応。インシデント分析、医療処置手順、残薬確認・記録" },
+  { id: "m09-tr", defaultMonth: 9, type: "研修", quotaId: "q-quality-tr", badge: "資質向上", title: "認知症ケア・意思決定支援（ACP／人生会議）研修", defaultJoint: "訪看・居宅 合同", desc: "BPSDへの対応、独居・老老介護世帯の支援、本人意思を尊重したACPと多職種情報共有" },
+  { id: "m09-cm", defaultMonth: 9, type: "委員会", quotaId: "q-safety-cm", badge: "統合委員会③（上期）", title: "医療安全・リスクマネジメント委員会（第1回）", defaultJoint: "訪看・居宅 合同", desc: "上期ヒヤリハット・事故報告の原因分析と再発防止策、苦情・相談対応状況の点検" },
+  { id: "m10-tr", defaultMonth: 10, type: "研修", quotaId: "q-harass-tr", badge: "2026年10月法的義務", title: "ハラスメント防止（パワハラ・セクハラ・カスハラ対策）研修", defaultJoint: "訪看・居宅 合同", desc: "改正労働施策総合推進法対応。カスハラ基本方針・相談窓口の再周知、密室訪問時の複数名訪問・退避判断" },
+  { id: "m10-dr", defaultMonth: 10, type: "訓練", quotaId: "q-infect-dr", badge: "法定訓練②（一体実施）", title: "感染症対策訓練 ＋ 感染症BCP訓練（一体的実施）", defaultJoint: "訪看・居宅 合同", desc: "防護具（PPE）実地着脱訓練＋職員複数名罹患時の業務縮小・代替訪問・連携先連絡シミュレーション" },
+  { id: "m11-tr", defaultMonth: 11, type: "研修", quotaId: "q-bcp-inf-tr", badge: "法定必須・▲1%", title: "感染症BCP（業務継続計画）研修", defaultJoint: "訪看・居宅 合同", desc: "インフルエンザ・新型コロナ等まん延時の初動対応、10月訓練の振り返り、休業・縮小基準の確認" },
+  { id: "m11-cm", defaultMonth: 11, type: "委員会", quotaId: "q-abuse-cm", badge: "統合委員会①（下期）", title: "虐待防止・身体拘束適正化委員会（第2回）", defaultJoint: "訪看・居宅 合同", desc: "下期の権利擁護・セルフチェック集計、養護者虐待兆候の地域包括連携確認、次年度課題整理" },
+  { id: "m12-tr", defaultMonth: 12, type: "研修", quotaId: "q-quality-tr", badge: "資質向上", title: "緊急時対応・急変時連携・看取り／ターミナルケア研修", defaultJoint: "訪看・居宅 合同", desc: "年末年始を見据えた24時間オンコール緊急対応手順、主治医・ケアマネ連携、グリーフケア" },
+  { id: "m01-tr", defaultMonth: 1, type: "研修", quotaId: "q-quality-tr", badge: "資質向上", title: "接遇マナー・苦情相談対応・医療介護連携研修", defaultJoint: "訪看・居宅 合同", desc: "在宅訪問時の接遇・信頼構築、初期苦情の傾聴と記録手順、病院退院調整・他機関との円滑な連携" },
+  { id: "m01-cm", defaultMonth: 1, type: "委員会", quotaId: "q-infect-cm", badge: "統合委員会②（下期）", title: "感染症・BCP対策委員会（第2回）", defaultJoint: "訪看・居宅 合同", desc: "冬季感染症対応の検証、感染症指針および両BCP文書の年次改定確認、衛生資材在庫棚卸し" },
+  { id: "m02-tr", defaultMonth: 2, type: "研修", quotaId: "q-quality-tr", badge: "加算・運営指導対策", title: "事例検討・アセスメント＆記録の質向上研修", defaultJoint: "訪看・居宅 合同", desc: "運営指導で指摘されやすい計画書・報告書・訪問時刻・モニタリング記録の相互点検と事例検討" },
+  { id: "m02-dr", defaultMonth: 2, type: "訓練", quotaId: "q-bcp-dis-dr", badge: "法定訓練③", title: "自然災害BCP訓練（地震・津波・広域停電想定／避難確認）", defaultJoint: "訪看・居宅 合同", desc: "人工呼吸器・在宅酸素等医療依存度の高い利用者の停電時対応、沿岸部避難経路確認、初期消火・避難導線確認" },
+  { id: "m03-tr", defaultMonth: 3, type: "研修", quotaId: "q-quality-tr", badge: "年度総括・加算要件", title: "法令遵守（コンプライアンス）・年間振り返り＆次年度個別研修計画策定", defaultJoint: "訪看・居宅 合同", desc: "加算算定要件の充足総点検、全スタッフの個別研修目標達成評価と次年度個別計画の作成" },
+  { id: "m03-cm", defaultMonth: 3, type: "委員会", quotaId: "q-safety-cm", badge: "統合委員会③（下期）", title: "医療安全・リスクマネジメント委員会（第2回）", defaultJoint: "訪看・居宅 合同", desc: "年間インシデント・苦情・カスハラ対応総括、安全管理マニュアル見直し、次年度年間計画の承認" }
+];
+
+const FISCAL_MONTHS = [
+  { month: 4, label: "4月", note: "新年度開始・虐待防止" },
+  { month: 5, label: "5月", note: "個人情報・第1回虐待防止委" },
+  { month: 6, label: "6月", note: "梅雨前・自然災害BCP研修＆訓練" },
+  { month: 7, label: "7月", note: "感染症研修・第1回感染BCP委" },
+  { month: 8, label: "8月", note: "令和8改定・医療安全研修" },
+  { month: 9, label: "9月", note: "認知症ACP・第1回医療安全委" },
+  { month: 10, label: "10月", note: "カスハラ研修・感染症一体訓練" },
+  { month: 11, label: "11月", note: "感染症BCP・第2回虐待防止委" },
+  { month: 12, label: "12月", note: "緊急対応・ターミナルケア" },
+  { month: 1, label: "1月", note: "接遇苦情・第2回感染BCP委" },
+  { month: 2, label: "2月", note: "記録事例・地震停電BCP訓練" },
+  { month: 3, label: "3月", note: "年度総括・第2回医療安全委" }
+];
+
+// ==================== 要件一覧マスターデータ ====================
+const ITEMS = [
+  {
+    id: "abuse-train",
+    category: "研修",
+    name: "高齢者虐待防止研修",
+    offices: ["訪問看護", "居宅介護支援"],
+    freqText: "年1回以上（新規採用時は必須）",
+    newHire: "必須（定期開催を待たず実施）",
+    penalty: "▲1%減算",
+    basis: "省令37号第37条の2（第74条準用）／省令38号第27条の2・老企第22号／医療省令80号・通知",
+    notes: "全職員（非常勤含む）が対象。年度途中の新規採用時も定期研修を待たず実施が必須。1人ケアマネ事業所でも省略不可。医療保険の運営規程記載も2026年6月より完全義務化。"
+  },
+  {
+    id: "infect-train",
+    category: "研修",
+    name: "感染症の予防及びまん延防止研修",
+    offices: ["訪問看護", "居宅介護支援"],
+    freqText: "年1回以上",
+    newHire: "望ましい",
+    penalty: "基準違反",
+    basis: "省令37号第31条第3項（第74条準用）／省令38号第21条の2・老企第22号",
+    notes: "標準予防策、手指衛生、個人防護具（PPE）着脱、利用者宅での持ち込み・持ち出し防止、発生時の連絡調整手順などを扱う。"
+  },
+  {
+    id: "bcp-train",
+    category: "研修",
+    name: "業務継続計画（BCP）研修（感染症・自然災害）",
+    offices: ["訪問看護", "居宅介護支援"],
+    freqText: "各年1回以上（一体実施可）",
+    newHire: "望ましい（入職時オリ推奨）",
+    penalty: "▲1%減算",
+    basis: "省令37号第30条の2／省令38号第19条の2／医療省令80号第22条の2",
+    notes: "感染症BCPと自然災害BCPの両方が必須。計画未策定・必要措置未実施で所定単位数の1%減算（2025年4月〜完全適用）。きなり年間計画では6月（自然災害）と11月（感染症）に合同実施。"
+  },
+  {
+    id: "harass-train",
+    category: "研修",
+    name: "ハラスメント防止研修（パワハラ・セクハラ・カスハラ）",
+    offices: ["訪問看護", "居宅介護支援"],
+    freqText: "年1回（措置は法的義務）",
+    newHire: "推奨（方針周知は必須）",
+    penalty: "労働法義務",
+    basis: "運営基準（勤務体制の確保）／改正労働施策総合推進法（2026年10月1日施行）",
+    notes: "2026年10月1日より全事業主にカスハラ防止措置が完全法的義務化。方針明確化・周知・相談窓口・事後対応・不利益取扱い禁止と、単独訪問時の安全確保手順を共有。"
+  },
+  {
+    id: "med-safety-train",
+    category: "研修",
+    name: "医療安全管理研修（きなり必須社内研修）",
+    offices: ["訪問看護"],
+    freqText: "年1回（きなり必須方針）",
+    newHire: "推奨",
+    penalty: "令和8年体制義務",
+    basis: "令和8年度診療報酬改定（指定訪問看護の安全管理体制確保義務・通知）",
+    notes: "令和8年改定で訪問看護に「安全管理体制の確保」が義務化（研修は通知上望ましい）。きなりでは年1回の必須社内研修（8月・居宅合同可）として運用。"
+  },
+  {
+    id: "quality-train",
+    category: "研修",
+    name: "従業者の資質向上研修・個別計画研修",
+    offices: ["訪問看護", "居宅介護支援"],
+    freqText: "計画的（きなり年間12回計画に統合）",
+    newHire: "適宜",
+    penalty: "基準義務・加算要件",
+    basis: "運営基準（勤務体制の確保）／サービス提供体制強化加算・特定事業所加算要件",
+    notes: "個人情報保護、認知症・ACP、緊急時対応・看取り、接遇・苦情対応、事例検討・記録等を月次テーマとして合同実施。"
+  },
+  {
+    id: "infect-drill",
+    category: "訓練",
+    name: "感染症対策訓練（シミュレーション）",
+    offices: ["訪問看護", "居宅介護支援"],
+    freqText: "年1回以上",
+    newHire: "ー",
+    penalty: "基準違反",
+    basis: "省令37号第31条第3項／省令38号第21条の2",
+    notes: "感染発生時の連絡体制確認や防護具着脱など。きなり計画では10月に感染症BCP訓練と一体実施。"
+  },
+  {
+    id: "bcp-drill",
+    category: "訓練",
+    name: "BCP訓練（感染症・自然災害）",
+    offices: ["訪問看護", "居宅介護支援"],
+    freqText: "各年1回以上（きなり年3回訓練）",
+    newHire: "ー",
+    penalty: "▲1%減算リスク",
+    basis: "省令37号第30条の2／省令38号第19条の2／医療省令80号第22条の2",
+    notes: "発災時の安否確認、参集基準、医療機器電源確保、優先訪問利用者のトリアージ等を確認。きなりでは6月（風水害）、10月（感染症一体）、2月（地震・停電）の年3回合同実施。"
+  },
+  {
+    id: "infect-comm",
+    category: "委員会",
+    name: "感染対策委員会（きなり統合：感染症・BCP対策委員会）",
+    offices: ["訪問看護", "居宅介護支援"],
+    freqText: "おおむね6か月に1回（年2回以上）＋随時",
+    newHire: "ー",
+    penalty: "基準違反",
+    basis: "省令37号第31条第3項／省令38号第21条の2・老企第22号",
+    notes: "専任担当者の配置と指針整備がセットで必要。きなりでは7月・1月の年2回合同開催。"
+  },
+  {
+    id: "abuse-comm",
+    category: "委員会",
+    name: "虐待防止検討委員会（きなり統合：虐待防止・身体拘束適正化委員会）",
+    offices: ["訪問看護", "居宅介護支援"],
+    freqText: "定期的（運営指導推奨：年2回）",
+    newHire: "ー",
+    penalty: "▲1%減算",
+    basis: "省令37号第37条の2／省令38号第27条の2・老企第22号",
+    notes: "委員会・指針・研修・担当者の4措置のうち1つでも欠けると▲1%減算。1人ケアマネでも省略不可。5月・11月の年2回合同開催し全職員へ周知。"
+  },
+  {
+    id: "service-meet-ns",
+    category: "会議",
+    name: "サービス担当者会議（参加）＋提供体制強化月例会議",
+    offices: ["訪問看護"],
+    freqText: "随時（加算算定時は月1回以上定例）",
+    newHire: "ー",
+    penalty: "基準義務・加算要件",
+    basis: "省令37号第13条／サービス提供体制強化加算算定基準",
+    notes: "サービス提供体制強化加算算定時は「おおむね月1回以上」の事業所内情報共有・留意事項伝達会議と議事録保存が必須。"
+  },
+  {
+    id: "sat-conf",
+    category: "会議",
+    name: "主従事業所の一体的カンファレンス",
+    offices: ["訪問看護"],
+    freqText: "定期的（サテライト設置時）",
+    newHire: "ー",
+    penalty: "基準義務",
+    basis: "医療保険「指定訪問看護の事業の人員及び運営に関する基準について」",
+    notes: "従たる事業所（出張所・サテライト）がある場合のみ、主従スタッフ一体で看護の質を検討し記録・全スタッフへ共有。"
+  },
+  {
+    id: "service-meet-cm",
+    category: "会議",
+    name: "サービス担当者会議（主宰）＋特定事業所週例会議",
+    offices: ["居宅介護支援"],
+    freqText: "事象発生ごと（特定事業所加算時は週1回以上）",
+    newHire: "ー",
+    penalty: "減算・加算返還リスク",
+    basis: "省令38号第13条／特定事業所加算算定基準",
+    notes: "特定事業所加算算定時は「おおむね週1回以上」法定7議事を含む伝達会議を開催し議事録を保存。"
+  },
+  {
+    id: "care-meet",
+    category: "会議",
+    name: "地域ケア会議への協力",
+    offices: ["居宅介護支援"],
+    freqText: "随時（要請時・努力義務）",
+    newHire: "ー",
+    penalty: "努力義務",
+    basis: "省令38号第13条第27号・介護保険法第115条の48",
+    notes: "いちき串木野市・地域包括支援センターから事例検討等の情報提供・出席を求められた場合に協力するよう努める。"
+  }
+];
+
+// ==================== 運営指導・保存書類マスターデータ ====================
+const BASE_REGULATION_DOCS = [
+  { id: "reg-kaigo", title: "運営規程（介護保険：訪看・居宅）", desc: "虐待防止・業務継続・衛生管理等の必須記載事項が反映されているか" },
+  { id: "reg-iryo", title: "運営規程（医療保険：訪問看護）", desc: "2026年6月改定で完全義務化された虐待防止・安全管理等の記載があるか" },
+  { id: "guide-abuse", title: "高齢者虐待防止のための指針 ＋ 専任担当者選任", desc: "老企第22号等の必須項目を網羅し、担当者が明確に選任されているか" },
+  { id: "guide-infect", title: "感染症の予防及びまん延防止のための指針 ＋ 専任担当者", desc: "平常時対策と発生時対応を規定し、専任担当者が配置されているか" },
+  { id: "doc-bcp-inf", title: "感染症BCP（業務継続計画書）", desc: "休業・縮小基準、人員確保、防護具備蓄、連携体制が明記されているか" },
+  { id: "doc-bcp-dis", title: "自然災害BCP（業務継続計画書）", desc: "いちき串木野市のハザード（風水害・地震・津波・停電）に即した計画か" },
+  { id: "doc-kasuhara", title: "カスハラ・ハラスメント防止方針 ＋ 相談窓口周知文書", desc: "2026年10月法改正対応。方針周知・相談担当者・事後対応手順が整備済か" },
+  { id: "doc-indiv-plan", title: "全従業者の個別研修計画書（訪看・居宅）", desc: "サービス提供体制強化加算・特定事業所加算で必須となる個人別計画と評価" }
+];
+
+const AUDIT_MATRIX_AREAS = [
+  { id: "area-abuse", name: "① 高齢者虐待防止（▲1%減算対象）", badge: "最重点" },
+  { id: "area-infect", name: "② 感染症予防・まん延防止", badge: "法定必須" },
+  { id: "area-bcp-inf", name: "③ 感染症BCP（▲1%減算対象）", badge: "最重点" },
+  { id: "area-bcp-dis", name: "④ 自然災害BCP（▲1%減算対象）", badge: "最重点" },
+  { id: "area-harass", name: "⑤ カスハラ・ハラスメント対策", badge: "2026/10義務" },
+  { id: "area-safety", name: "⑥ 医療安全・リスクマネジメント", badge: "令和8改定" },
+  { id: "area-addons", name: "⑦ 加算定例会議（訪看月1回／居宅週1回）", badge: "返還防止" }
+];
+
+const SEVEN_DOC_COLS = ["plan", "roster", "material", "report", "followup", "minutes", "notice"];
+
+const DEFAULT_VERIFY_ITEMS = [
+  {
+    id: "v-ordinance",
+    title: "1. いちき串木野市・鹿児島県の条例（記録保存年数・独自基準）",
+    status: "要確認",
+    memo: "国基準は2年保存だが、自治体条例および介護報酬返還時効に合わせて「完結の日から5年間保存」でGoogleドライブ上に統一保管。市の条例条文番号を次回確認。"
+  },
+  {
+    id: "v-kisoku",
+    title: "2. 両事業所の運営規程に定めている研修回数の文言整合",
+    status: "要確認",
+    memo: "運営規程に「年○回以上」と独自上乗せ回数を記載している場合、その回数が法的拘束力を持つため現行の規程文言と年間計画（年12回）を照合する。"
+  },
+  {
+    id: "v-addons",
+    title: "3. 訪問看護・居宅介護支援の実際の算定加算区分",
+    status: "確認中",
+    memo: "加算試算タブにきなりプリセット反映済。機能強化型（1〜4のいずれか）および特定事業所加算・サービス提供体制強化加算の現行届出区分を最終確認。"
+  },
+  {
+    id: "v-fire",
+    title: "4. 建物用途・延床面積・収容人員による消防法上の訓練義務",
+    status: "要確認",
+    memo: "テナント・建物の消防法区分（特定防火対象物か非特定か、防火管理者選任および年1〜2回の消火・通報・避難訓練届出の要否）を建物管理側・消防署基準で確認。"
+  }
+];
+
+const ADDONS = {
+  teikyo: { training: 1, drill: 0, meeting: 12, doc: "【訪問看護・サービス提供体制強化加算】全看護師等の個別研修計画・実施記録、月1回会議の議事録、定期健康診断記録" },
+  kinou12: { training: 1, drill: 0, meeting: 0, doc: "【訪問看護・機能強化型1/2】直近1年間の地域向け人材育成研修の実績記録、情報提供・相談対応記録" },
+  kinou34: { training: 2, drill: 0, meeting: 3, doc: "【訪問看護・機能強化型3/4】地域向け研修年2回以上の記録、連携機関（5機関以上）との年3回以上の面会記録（※4）" },
+  seishin: { training: 1, drill: 0, meeting: 0, doc: "【訪問看護・精神科/専門管理加算】該当職員の研修修了証コピー、管理計画記録" },
+  tokutei: { training: 2, drill: 0, meeting: 52, doc: "【居宅・特定事業所加算】週1回会議（法定7議事含む）の議事録（5年保存推奨）、個別研修計画、他法人・他制度共同事例検討会の参加記録" }
+};
+
+// ==================== 状態変数 ====================
+let currentCat = "all";
+let currentOffice = "all";
+let currentCalFilter = "all";
+let currentPortalView = "months"; // months | incomplete | unscheduled | completed
+let currentQuotaFilter = "all";   // all | incomplete | done
+let currentFiscalYear = loadStorage(STORAGE_KEYS.fiscalYear, "2026");
+
+let overviewChart = null;
+let calendarChart = null;
+let simulatorChart = null;
+
+// ==================== タブ切替 ====================
+function switchTab(target) {
+  const btns = document.querySelectorAll(".nav-btn");
+  const panels = document.querySelectorAll(".tab-panel");
+  btns.forEach(b => {
+    const active = b.getAttribute("data-nav") === target;
+    b.classList.toggle("nav-tab-active", active);
+    b.classList.toggle("nav-tab-inactive", !active);
+  });
+  panels.forEach(p => {
+    p.classList.toggle("hidden", p.id !== "tab-" + target);
+  });
+  if (target === "portal" && calendarChart) calendarChart.resize();
+  if (target === "overview" && overviewChart) overviewChart.resize();
+  if (target === "simulator" && simulatorChart) simulatorChart.resize();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function initNav() {
+  document.querySelectorAll(".nav-btn").forEach(btn => {
+    btn.addEventListener("click", () => switchTab(btn.getAttribute("data-nav")));
+  });
+}
+
+// ==================== Googleドライブ共通格納フォルダ管理 ====================
+function renderDriveFoldersBar() {
+  const folders = loadStorage(STORAGE_KEYS.driveFolders, { main: "", minutes: "", drills: "" });
+  const bar = document.getElementById("drive-folders-bar");
+  const links = [];
+
+  const mainUrl = normalizeSafeUrl(folders.main);
+  const minUrl = normalizeSafeUrl(folders.minutes);
+  const drUrl = normalizeSafeUrl(folders.drills);
+
+  if (mainUrl) {
+    links.push(`<a href="${escapeHtml(mainUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2F5D50] text-white text-xs font-bold hover:opacity-90 transition shadow-sm">📁 研修・記録ドライブを開く ↗</a>`);
+  }
+  if (minUrl) {
+    links.push(`<a href="${escapeHtml(minUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E6F0EC] text-[#2F5D50] text-xs font-bold hover:bg-[#d5e6df] transition">📁 議事録フォルダ ↗</a>`);
+  }
+  if (drUrl) {
+    links.push(`<a href="${escapeHtml(drUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F6E8E2] text-[#B85C38] text-xs font-bold hover:bg-[#eed8ce] transition">📁 訓練・BCPフォルダ ↗</a>`);
+  }
+
+  if (links.length === 0) {
+    bar.innerHTML = `<span class="text-xs text-[#6B645B]">📁 Googleドライブ保管フォルダ未設定（右のボタンから登録できます）</span>`;
+  } else {
+    bar.innerHTML = links.join("");
+  }
+}
+
+function initDriveFolderSettings() {
+  const drawer = document.getElementById("folder-settings-drawer");
+  document.getElementById("btn-open-folder-settings").addEventListener("click", () => {
+    const folders = loadStorage(STORAGE_KEYS.driveFolders, { main: "", minutes: "", drills: "" });
+    document.getElementById("folder-url-main").value = folders.main || "";
+    document.getElementById("folder-url-minutes").value = folders.minutes || "";
+    document.getElementById("folder-url-drills").value = folders.drills || "";
+    drawer.classList.toggle("hidden");
+  });
+  document.getElementById("btn-close-folder-settings").addEventListener("click", () => {
+    drawer.classList.add("hidden");
+  });
+  document.getElementById("btn-save-folder-settings").addEventListener("click", () => {
+    const data = {
+      main: normalizeSafeUrl(document.getElementById("folder-url-main").value),
+      minutes: normalizeSafeUrl(document.getElementById("folder-url-minutes").value),
+      drills: normalizeSafeUrl(document.getElementById("folder-url-drills").value)
+    };
+    saveStorage(STORAGE_KEYS.driveFolders, data);
+    drawer.classList.add("hidden");
+    renderDriveFoldersBar();
+  });
+  renderDriveFoldersBar();
+}
+
+// ==================== 年度イベント統合データ取得（標準21件＋追加カスタム件） ====================
+function getCalendarStateMap() {
+  const all = loadStorage(STORAGE_KEYS.calendar, {});
+  return all[currentFiscalYear] || {};
+}
+
+function getCustomEventsList() {
+  const all = loadStorage(STORAGE_KEYS.customEvents, {});
+  return Array.isArray(all[currentFiscalYear]) ? all[currentFiscalYear] : [];
+}
+
+function saveCustomEventsList(list) {
+  const all = loadStorage(STORAGE_KEYS.customEvents, {});
+  all[currentFiscalYear] = list;
+  saveStorage(STORAGE_KEYS.customEvents, all);
+}
+
+// 1件のイベントの実効データを構築（旧バージョン互換を含む）
+function getMergedEventsForYear() {
+  const stateMap = getCalendarStateMap();
+  const customList = getCustomEventsList();
+  const baseCombined = DEFAULT_ANNUAL_EVENTS.map(ev => Object.assign({ isCustom: false }, ev))
+    .concat(customList.map(ev => Object.assign({ isCustom: true }, ev)));
+
+  return baseCombined.map(ev => {
+    const st = stateMap[ev.id] || {};
+    // 旧フィールド date があれば done 時は actualDate、未完了時は planDate として引き継ぐ
+    const actualDate = st.actualDate !== undefined ? st.actualDate : (st.done ? (st.date || "") : "");
+    const planDate = st.planDate !== undefined ? st.planDate : (!st.done ? (st.date || "") : "");
+    const links = Array.isArray(st.links) ? st.links.filter(l => l && normalizeSafeUrl(l.url)) : [];
+
+    return {
+      id: ev.id,
+      isCustom: !!ev.isCustom,
+      month: st.month ? parseInt(st.month, 10) : parseInt(ev.defaultMonth, 10),
+      type: st.type || ev.type,
+      quotaId: st.quotaId || ev.quotaId,
+      badge: ev.badge || (ev.isCustom ? "追加登録" : ""),
+      title: st.title || ev.title,
+      jointMode: st.jointMode || ev.defaultJoint || "訪看・居宅 合同",
+      desc: ev.desc || "",
+      done: !!st.done,
+      followup: !!st.followup,
+      planDate: planDate,
+      planTime: st.planTime || "",
+      assignee: st.assignee || "",
+      actualDate: actualDate,
+      links: links,
+      memo: st.memo || ""
+    };
+  });
+}
+
+function patchEventState(eventId, patch) {
+  const all = loadStorage(STORAGE_KEYS.calendar, {});
+  if (!all[currentFiscalYear]) all[currentFiscalYear] = {};
+  const prev = all[currentFiscalYear][eventId] || {};
+  all[currentFiscalYear][eventId] = Object.assign({}, prev, patch);
+  saveStorage(STORAGE_KEYS.calendar, all);
+  renderPortalAll();
+}
+
+// ==================== 規定回数トラッカー ＆ KPI集計 ＆ グラフ描画 ====================
+function renderQuotaTrackerAndStats(events) {
+  const totalEvents = events.length;
+  const doneEvents = events.filter(e => e.done).length;
+  const scheduledEvents = events.filter(e => !e.done && e.planDate).length;
+  const unscheduledEvents = events.filter(e => !e.done && !e.planDate).length;
+  const linkedEvents = events.filter(e => e.links.length > 0).length;
+  const pct = totalEvents > 0 ? Math.round((doneEvents / totalEvents) * 100) : 0;
+
+  // 12規定要件（STATUTORY_QUOTAS）ごとの集計
+  let legalClearedCount = 0;
+  const tbody = document.getElementById("quota-tracker-tbody");
+  tbody.innerHTML = "";
+
+  STATUTORY_QUOTAS.forEach(q => {
+    const related = events.filter(e => e.quotaId === q.id);
+    const doneList = related.filter(e => e.done);
+    const schedList = related.filter(e => !e.done && e.planDate);
+    const unschedList = related.filter(e => !e.done && !e.planDate);
+
+    const isTargetMet = doneList.length >= q.targetCount;
+    const isLegalMet = doneList.length >= q.legalMin;
+    if (isLegalMet) legalClearedCount++;
+
+    // フィルタ判定
+    if (currentQuotaFilter === "incomplete" && isTargetMet) return;
+    if (currentQuotaFilter === "done" && !isTargetMet) return;
+
+    const neededMore = Math.max(0, q.targetCount - doneList.length);
+    const unscheduledShortage = Math.max(0, neededMore - schedList.length);
+
+    let statusHtml = "";
+    if (isTargetMet) {
+      statusHtml = `<span class="inline-block px-2 py-0.5 rounded-full bg-[#E6F0EC] text-[#2F5D50] font-bold">✅ 規定達成済</span>`;
+    } else if (isLegalMet && neededMore > 0) {
+      statusHtml = `<span class="inline-block px-2 py-0.5 rounded-full bg-[#EFECE6] text-[#2F5D50] font-bold">✓ 法定最低達成（推奨まで残${neededMore}回）</span>`;
+    } else if (unscheduledShortage === 0) {
+      statusHtml = `<span class="inline-block px-2 py-0.5 rounded-full bg-[#E6F0EC] text-[#2F5D50] font-semibold">🗓️ 未完了（残り${neededMore}回は予定日入力済）</span>`;
+    } else {
+      statusHtml = `<span class="inline-block px-2 py-0.5 rounded-full bg-[#FDF8F6] text-[#B85C38] border border-[#E8C5B8] font-bold">⚠️ 未完了（あと${unscheduledShortage}回の予定入力が必要）</span>`;
+    }
+
+    // 紐づく実施済議事録ピル＋未実施分の予定入力ボタン
+    const detailPills = [];
+    doneList.forEach(ev => {
+      const dateStr = ev.actualDate ? ev.actualDate.slice(5).replace("-", "/") : ev.month + "月";
+      if (ev.links.length > 0) {
+        const firstUrl = normalizeSafeUrl(ev.links[0].url);
+        detailPills.push(`<a href="${escapeHtml(firstUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#E6F0EC] text-[#2F5D50] font-semibold hover:underline" title="${escapeHtml(ev.title)}">✅ ${escapeHtml(dateStr)} 済（📄記録↗）</a>`);
+      } else {
+        detailPills.push(`<button type="button" data-open-modal="${ev.id}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#EFECE6] text-[#4A453E] hover:bg-[#E3DED4]" title="クリックして議事録URLを登録">✅ ${escapeHtml(dateStr)} 済（URL未登録）</button>`);
+      }
+    });
+
+    schedList.forEach(ev => {
+      const pStr = ev.planDate.slice(5).replace("-", "/");
+      detailPills.push(`<button type="button" data-open-modal="${ev.id}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-[#2F5D50] text-[#2F5D50] font-semibold hover:bg-[#E6F0EC]">🗓️ ${escapeHtml(pStr)} 予定</button>`);
+    });
+
+    if (!isTargetMet) {
+      if (unschedList.length > 0) {
+        detailPills.push(`<button type="button" data-open-modal="${unschedList[0].id}" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-[#B85C38] text-white font-bold hover:opacity-90">📅 予定を入れる（${unschedList[0].month}月枠）</button>`);
+      } else if (unscheduledShortage > 0) {
+        detailPills.push(`<button type="button" data-add-for-quota="${q.id}" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-[#B85C38] text-white font-bold hover:opacity-90">＋ 予定枠を追加</button>`);
+      }
+    }
+
+    const typeColor = q.type === "研修" ? "text-[#2F5D50]" : q.type === "訓練" ? "text-[#B85C38]" : "text-[#4A453E]";
+    const quotaLabel = q.legalMin === q.targetCount ? `年${q.targetCount}回` : `目標${q.targetCount}回（最低${q.legalMin}）`;
+
+    const tr = document.createElement("tr");
+    tr.className = isTargetMet ? "bg-[#F4F8F6]/70" : "hover:bg-[#FAF9F6]";
+    tr.innerHTML = `
+      <td class="py-2.5 px-3">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-bold ${typeColor}">[${q.type}]</span>
+          <span class="font-bold text-[#2D2A26]">${escapeHtml(q.name)}</span>
+        </div>
+        <span class="text-[10px] text-[#6B645B]">${escapeHtml(q.riskBadge)}</span>
+      </td>
+      <td class="py-2.5 px-2 text-center font-semibold text-[#4A453E] whitespace-nowrap">${quotaLabel}</td>
+      <td class="py-2.5 px-2 text-center font-bold ${isTargetMet ? "text-[#2F5D50]" : "text-[#2D2A26]"}">${doneList.length}回</td>
+      <td class="py-2.5 px-2 text-center font-semibold text-[#2F5D50]">${schedList.length}回</td>
+      <td class="py-2.5 px-3 space-y-1.5">
+        <div>${statusHtml}</div>
+        <div class="flex flex-wrap gap-1">${detailPills.join("")}</div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  if (tbody.children.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-xs text-[#6B645B]">該当する項目はありません。</td></tr>`;
+  }
+
+  // KPI更新
+  document.getElementById("kpi-quota-cleared").textContent = legalClearedCount + " / " + STATUTORY_QUOTAS.length;
+  document.getElementById("kpi-events-done").textContent = doneEvents + " / " + totalEvents;
+  document.getElementById("kpi-events-pct").textContent = "年間達成率 " + pct + "%";
+  document.getElementById("kpi-events-scheduled").textContent = scheduledEvents + " 件";
+  document.getElementById("kpi-events-unscheduled").textContent = unscheduledEvents + " 件";
+  document.getElementById("kpi-links-registered").textContent = linkedEvents + " 件";
+
+  // フィルタボタン件数ラベル更新
+  const allQuotaBtn = document.querySelector('[data-q-filter="all"]');
+  if (allQuotaBtn) allQuotaBtn.textContent = "すべて（" + STATUTORY_QUOTAS.length + "）";
+
+  // 区分別3状態グラフ（実施済／予定済／予定未設定）
+  const cats = ["研修", "訓練", "委員会"];
+  const doneCounts = cats.map(c => events.filter(e => e.type === c && e.done).length);
+  const schedCounts = cats.map(c => events.filter(e => e.type === c && !e.done && e.planDate).length);
+  const unschedCounts = cats.map(c => events.filter(e => e.type === c && !e.done && !e.planDate).length);
+
+  const canvas = document.getElementById("calendarChart");
+  if (canvas) {
+    const ctx = canvas.getContext("2d");
+    if (calendarChart) calendarChart.destroy();
+    calendarChart = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: ["研修", "法定訓練", "統合委員会"],
+        datasets: [
+          { label: "実施済", data: doneCounts, backgroundColor: "#2F5D50", borderRadius: 4 },
+          { label: "予定入力済", data: schedCounts, backgroundColor: "#7FA99B", borderRadius: 4 },
+          { label: "未定（要予定）", data: unschedCounts, backgroundColor: "#E3DED4", borderRadius: 4 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "bottom", labels: { boxWidth: 11, font: { size: 10 } } },
+          tooltip: {
+            callbacks: { label: (c) => c.dataset.label + ": " + c.raw + "件" }
+          }
+        },
+        scales: {
+          x: { stacked: true, ticks: { font: { size: 11 } } },
+          y: { stacked: true, beginAtZero: true, suggestedMax: 12, ticks: { stepSize: 2, font: { size: 11 } } }
+        }
+      }
+    });
+  }
+}
+
+// ==================== 個別イベントカードのHTML生成 ====================
+function buildEventCardHtml(ev) {
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const isOverdue = !ev.done && ev.planDate && ev.planDate < todayIso;
+
+  const typeStyle = ev.type === "研修"
+    ? "bg-[#E6F0EC] text-[#2F5D50]"
+    : ev.type === "訓練"
+      ? "bg-[#FDF8F6] text-[#B85C38] border border-[#E8C5B8]"
+      : "bg-[#EFECE6] text-[#4A453E] border border-[#D6CFC2]";
+
+  let statusChip = "";
+  if (ev.done) {
+    const dText = ev.actualDate ? ev.actualDate.replace(/-/g, "/") : "日付未記入";
+    statusChip = `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#2F5D50] text-white">✅ 実施済（${escapeHtml(dText)}）</span>`;
+  } else if (ev.planDate) {
+    const pText = ev.planDate.replace(/-/g, "/") + (ev.planTime ? " " + ev.planTime : "");
+    statusChip = isOverdue
+      ? `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FDF8F6] text-[#B85C38] border border-[#B85C38]">⏰ 予定日超過：${escapeHtml(pText)}</span>`
+      : `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#E6F0EC] text-[#2F5D50] border border-[#2F5D50]">🗓️ 予定：${escapeHtml(pText)}</span>`;
+  } else {
+    statusChip = `<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#EFECE6] text-[#6B645B]">⚪ 予定日未設定</span>`;
+  }
+
+  // Googleドライブリンクボタン群
+  let linksHtml = "";
+  if (ev.links.length > 0) {
+    const btns = ev.links.map(lk => {
+      const safeUrl = normalizeSafeUrl(lk.url);
+      const label = lk.label || lk.docType || "議事録・記録";
+      return `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#2F5D50] text-white text-xs font-bold hover:opacity-90 transition shadow-sm">📄 ${escapeHtml(label)}を開く ↗</a>`;
+    }).join("");
+    linksHtml = `<div class="flex flex-wrap items-center gap-1.5 pt-1">${btns}</div>`;
+  } else if (ev.done) {
+    linksHtml = `
+      <div class="pt-1">
+        <button type="button" data-open-modal="${ev.id}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FDF8F6] border border-[#E8C5B8] text-[#B85C38] text-[11px] font-bold hover:bg-[#f7ebe6]">
+          ⚠ 議事録・記録URLが未登録です（＋登録する）
+        </button>
+      </div>
+    `;
+  }
+
+  // 未実施の場合はカード上で直接予定日を入れられるクイック入力欄を表示
+  let scheduleOrActualRow = "";
+  if (!ev.done) {
+    scheduleOrActualRow = `
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EFECE6]">
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-bold text-[#B85C38]">📅 予定日入力:</span>
+          <input type="date" class="quick-plan-date text-[11px] px-2 py-1 rounded-lg border border-[#D6CFC2] bg-white text-[#2D2A26] font-semibold" data-ev-id="${ev.id}" value="${escapeHtml(ev.planDate)}">
+        </div>
+        <button type="button" data-open-modal="${ev.id}" class="px-2.5 py-1 rounded-lg bg-white border border-[#D6CFC2] hover:bg-[#EFECE6] text-[11px] font-semibold text-[#2D2A26] transition">
+          🔗 議事録URL・詳細編集
+        </button>
+      </div>
+    `;
+  } else {
+    scheduleOrActualRow = `
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#D7E8E1]">
+        <label class="flex items-center gap-1.5 text-[11px] text-[#2D2A26] cursor-pointer">
+          <input type="checkbox" class="quick-follow-check accent-[#B85C38]" data-ev-id="${ev.id}" ${ev.followup ? "checked" : ""}>
+          <span>欠席・非常勤フォロー済</span>
+        </label>
+        <button type="button" data-open-modal="${ev.id}" class="px-2.5 py-1 rounded-lg bg-white border border-[#B8D4C9] hover:bg-[#E6F0EC] text-[11px] font-bold text-[#2F5D50] transition">
+          🔗 議事録URL追加・編集
+        </button>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="p-3.5 rounded-xl border ${ev.done ? "bg-[#F4F8F6] border-[#B8D4C9]" : "bg-[#FAF9F6] border-[#E3DED4]"} space-y-2 transition">
+      <div class="flex flex-wrap items-center justify-between gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${typeStyle}">${escapeHtml(ev.type)}</span>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-white border border-[#E3DED4] font-semibold text-[#2F5D50]">${escapeHtml(ev.jointMode)}</span>
+        </div>
+        ${statusChip}
+      </div>
+
+      <div class="flex items-start justify-between gap-2 pt-0.5">
+        <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+          <input type="checkbox" class="quick-done-check mt-0.5 accent-[#2F5D50] w-4 h-4 shrink-0" data-ev-id="${ev.id}" ${ev.done ? "checked" : ""} title="実施済チェック">
+          <div>
+            <div class="text-xs font-bold text-[#2D2A26] leading-snug">${escapeHtml(ev.title)}</div>
+            ${ev.assignee ? `<div class="text-[11px] text-[#2F5D50] font-semibold mt-0.5">担当：${escapeHtml(ev.assignee)}</div>` : ""}
+          </div>
+        </label>
+      </div>
+
+      ${ev.desc ? `<p class="text-[11px] text-[#4A453E] leading-relaxed pl-6">${escapeHtml(ev.desc)}</p>` : ""}
+      ${ev.memo ? `<p class="text-[11px] text-[#2F5D50] bg-white/80 px-2.5 py-1.5 rounded-lg border border-[#E3DED4] ml-6">📝 ${escapeHtml(ev.memo)}</p>` : ""}
+      <div class="pl-6">${linksHtml}</div>
+      ${scheduleOrActualRow}
+    </div>
+  `;
+}
+
+// ==================== ポータル全体描画 ====================
+function renderPortalAll() {
+  const events = getMergedEventsForYear();
+  renderQuotaTrackerAndStats(events);
+
+  const grid = document.getElementById("calendar-months-grid");
+  grid.innerHTML = "";
+  const yearNum = parseInt(currentFiscalYear, 10);
+
+  // 種別＆表示モードによる絞り込み関数
+  const matchesFilter = (ev) => {
+    if (currentCalFilter !== "all" && ev.type !== currentCalFilter) return false;
+    if (currentPortalView === "incomplete") return !ev.done;
+    if (currentPortalView === "unscheduled") return !ev.done && !ev.planDate;
+    if (currentPortalView === "completed") return ev.done;
+    return true;
+  };
+
+  FISCAL_MONTHS.forEach(fm => {
+    const monthEvents = events.filter(e => e.month === fm.month);
+    const visibleEvents = monthEvents.filter(matchesFilter);
+
+    // フィルタ表示時は該当イベントがある月のみ表示、月別表示（すべて）時は12か月すべて表示
+    if (visibleEvents.length === 0 && (currentPortalView !== "months" || currentCalFilter !== "all")) {
+      return;
+    }
+
+    const displayYear = fm.month >= 4 ? yearNum : yearNum + 1;
+    const allMonthDone = monthEvents.length > 0 && monthEvents.every(e => e.done);
+
+    const card = document.createElement("div");
+    card.className = "bg-white rounded-2xl border " + (allMonthDone ? "border-[#2F5D50]" : "border-[#E3DED4]") + " shadow-sm flex flex-col overflow-hidden";
+
+    const bodyHtml = visibleEvents.length > 0
+      ? visibleEvents.map(buildEventCardHtml).join("")
+      : `<div class="p-4 text-center text-xs text-[#6B645B]">この月の登録予定はありません</div>`;
+
+    card.innerHTML = `
+      <div class="${allMonthDone ? "bg-[#E6F0EC]" : "bg-[#EFECE6]"} px-4 py-2.5 border-b border-[#E3DED4] flex items-center justify-between gap-2">
+        <div>
+          <span class="text-sm font-bold text-[#2D2A26]">${displayYear}年 ${fm.label}</span>
+          <span class="text-[11px] text-[#4A453E] ml-1.5">${fm.note}</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          ${allMonthDone ? '<span class="text-[11px] font-bold text-[#2F5D50]">✓ 完了</span>' : ""}
+          <button type="button" data-add-in-month="${fm.month}" class="px-2 py-0.5 rounded bg-white border border-[#D6CFC2] hover:bg-[#FAF9F6] text-[11px] font-bold text-[#2F5D50]" title="${fm.label}に予定を追加">＋追加</button>
+        </div>
+      </div>
+      <div class="p-3.5 space-y-3 flex-1">
+        ${bodyHtml}
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+
+  if (grid.children.length === 0) {
+    const emptyMsg = currentPortalView === "completed"
+      ? "まだ実施済の項目がありません。実施後にチェックを入れるとここに議事録アーカイブとして一覧表示されます。"
+      : "条件に該当する未完了項目はありません。順調に予定・実施が進んでいます！";
+    grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-8 text-center text-xs text-[#6B645B] border border-[#E3DED4]">${emptyMsg}</div>`;
+  }
+
+  // ポータル内の動的イベントバインド
+  document.querySelectorAll(".quick-done-check").forEach(el => {
+    el.addEventListener("change", (e) => {
+      const id = e.target.getAttribute("data-ev-id");
+      const checked = e.target.checked;
+      const evObj = events.find(x => x.id === id);
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const nextActual = checked ? (evObj && (evObj.actualDate || evObj.planDate) ? (evObj.actualDate || evObj.planDate) : todayIso) : (evObj ? evObj.actualDate : "");
+      patchEventState(id, { done: checked, actualDate: nextActual });
+    });
+  });
+
+  document.querySelectorAll(".quick-follow-check").forEach(el => {
+    el.addEventListener("change", (e) => {
+      patchEventState(e.target.getAttribute("data-ev-id"), { followup: e.target.checked });
+    });
+  });
+
+  document.querySelectorAll(".quick-plan-date").forEach(el => {
+    el.addEventListener("change", (e) => {
+      patchEventState(e.target.getAttribute("data-ev-id"), { planDate: e.target.value });
+    });
+  });
+
+  document.querySelectorAll("[data-open-modal]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      openEventModal(btn.getAttribute("data-open-modal"));
+    });
+  });
+
+  document.querySelectorAll("[data-add-in-month]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      openNewCustomEventModal({ defaultMonth: parseInt(btn.getAttribute("data-add-in-month"), 10) });
+    });
+  });
+
+  document.querySelectorAll("[data-add-for-quota]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const qId = btn.getAttribute("data-add-for-quota");
+      const qObj = STATUTORY_QUOTAS.find(x => x.id === qId);
+      openNewCustomEventModal({
+        quotaId: qId,
+        type: qObj ? qObj.type : "研修",
+        title: qObj ? qObj.name : ""
+      });
+    });
+  });
+}
+
+// ==================== 予定・議事録URL編集モーダル制御 ====================
+function addModalLinkRow(docType = "議事録", label = "", url = "") {
+  const container = document.getElementById("modal-links-container");
+  const row = document.createElement("div");
+  row.className = "modal-link-row grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-[#FAF9F6] p-2.5 rounded-xl border border-[#E3DED4]";
+  row.innerHTML = `
+    <div class="sm:col-span-3">
+      <select class="link-type-sel w-full px-2 py-1.5 rounded-lg border border-[#D6CFC2] bg-white text-xs font-semibold">
+        <option value="議事録" ${docType === "議事録" ? "selected" : ""}>📄 議事録</option>
+        <option value="訓練記録" ${docType === "訓練記録" ? "selected" : ""}>🚨 訓練記録</option>
+        <option value="実施報告書" ${docType === "実施報告書" ? "selected" : ""}>📝 実施報告書</option>
+        <option value="研修資料" ${docType === "研修資料" ? "selected" : ""}>📎 研修資料</option>
+        <option value="名簿・周知記録" ${docType === "名簿・周知記録" ? "selected" : ""}>👥 名簿・周知</option>
+        <option value="ドライブフォルダ" ${docType === "ドライブフォルダ" ? "selected" : ""}>📁 フォルダ</option>
+      </select>
+    </div>
+    <div class="sm:col-span-3">
+      <input type="text" class="link-label-inp w-full px-2.5 py-1.5 rounded-lg border border-[#D6CFC2] bg-white text-xs" placeholder="ボタン表示名（任意）" value="${escapeHtml(label)}">
+    </div>
+    <div class="sm:col-span-5">
+      <input type="url" class="link-url-inp w-full px-2.5 py-1.5 rounded-lg border border-[#D6CFC2] bg-white text-xs" placeholder="https://docs.google.com/... または drive.google.com/..." value="${escapeHtml(url)}">
+    </div>
+    <div class="sm:col-span-1 text-right">
+      <button type="button" class="btn-remove-link-row text-xs text-[#B85C38] font-bold px-2 py-1 hover:underline">削除</button>
+    </div>
+  `;
+  row.querySelector(".btn-remove-link-row").addEventListener("click", () => {
+    row.remove();
+  });
+  container.appendChild(row);
+}
+
+function populateQuotaOptions(selectedQuotaId) {
+  const sel = document.getElementById("modal-ev-quota");
+  sel.innerHTML = STATUTORY_QUOTAS.map(q =>
+    `<option value="${q.id}" ${q.id === selectedQuotaId ? "selected" : ""}>[${q.type}] ${escapeHtml(q.name)}</option>`
+  ).join("");
+}
+
+let modalCreatingNew = false;
+
+function openEventModal(eventId) {
+  const events = getMergedEventsForYear();
+  const ev = events.find(x => x.id === eventId);
+  if (!ev) return;
+
+  modalCreatingNew = false;
+  document.getElementById("modal-header-badge").textContent = ev.isCustom ? "追加項目の予定・記録編集" : "年間計画の予定・議事録登録";
+  document.getElementById("modal-header-title").textContent = ev.title;
+  document.getElementById("modal-ev-id").value = ev.id;
+  document.getElementById("modal-ev-title").value = ev.title;
+  document.getElementById("modal-ev-month").value = String(ev.month);
+  document.getElementById("modal-ev-type").value = ev.type;
+  populateQuotaOptions(ev.quotaId);
+  document.getElementById("modal-ev-joint").value = ev.jointMode;
+
+  document.getElementById("modal-plan-date").value = ev.planDate || "";
+  document.getElementById("modal-plan-time").value = ev.planTime || "";
+  document.getElementById("modal-assignee").value = ev.assignee || "";
+
+  document.getElementById("modal-done-check").checked = ev.done;
+  document.getElementById("modal-actual-date").value = ev.actualDate || "";
+  document.getElementById("modal-followup-check").checked = ev.followup;
+  document.getElementById("modal-ev-memo").value = ev.memo || "";
+
+  const container = document.getElementById("modal-links-container");
+  container.innerHTML = "";
+  if (ev.links.length > 0) {
+    ev.links.forEach(lk => addModalLinkRow(lk.docType || "議事録", lk.label || "", lk.url || ""));
+  } else {
+    const defaultDocType = ev.type === "委員会" ? "議事録" : ev.type === "訓練" ? "訓練記録" : "実施報告書";
+    addModalLinkRow(defaultDocType, "", "");
+  }
+
+  document.getElementById("btn-delete-custom-ev").classList.toggle("hidden", !ev.isCustom);
+  document.getElementById("event-edit-modal").classList.remove("hidden");
+}
+
+function openNewCustomEventModal(defaults = {}) {
+  modalCreatingNew = true;
+  const newId = "custom-" + Date.now();
+  document.getElementById("modal-header-badge").textContent = "＋ 新規予定・記録の追加";
+  document.getElementById("modal-header-title").textContent = "新しい研修・訓練・委員会を追加";
+  document.getElementById("modal-ev-id").value = newId;
+  document.getElementById("modal-ev-title").value = defaults.title || "";
+  document.getElementById("modal-ev-month").value = String(defaults.defaultMonth || 4);
+  document.getElementById("modal-ev-type").value = defaults.type || "研修";
+  populateQuotaOptions(defaults.quotaId || "q-abuse-tr");
+  document.getElementById("modal-ev-joint").value = "訪看・居宅 合同";
+
+  document.getElementById("modal-plan-date").value = "";
+  document.getElementById("modal-plan-time").value = "";
+  document.getElementById("modal-assignee").value = "";
+
+  document.getElementById("modal-done-check").checked = false;
+  document.getElementById("modal-actual-date").value = "";
+  document.getElementById("modal-followup-check").checked = false;
+  document.getElementById("modal-ev-memo").value = "";
+
+  const container = document.getElementById("modal-links-container");
+  container.innerHTML = "";
+  addModalLinkRow("議事録", "", "");
+
+  document.getElementById("btn-delete-custom-ev").classList.add("hidden");
+  document.getElementById("event-edit-modal").classList.remove("hidden");
+}
+
+function closeEventModal() {
+  document.getElementById("event-edit-modal").classList.add("hidden");
+}
+
+function initModalControls() {
+  document.getElementById("btn-close-modal").addEventListener("click", closeEventModal);
+  document.getElementById("btn-cancel-modal").addEventListener("click", closeEventModal);
+  document.getElementById("event-edit-modal").addEventListener("click", (e) => {
+    if (e.target.id === "event-edit-modal") closeEventModal();
+  });
+
+  // 予定日を選択した際、開催月セレクトも自動的に同期補助
+  document.getElementById("modal-plan-date").addEventListener("change", (e) => {
+    const val = e.target.value;
+    if (val && val.length >= 7) {
+      const m = parseInt(val.slice(5, 7), 10);
+      if (m >= 1 && m <= 12) {
+        document.getElementById("modal-ev-month").value = String(m);
+      }
+    }
+  });
+
+  // 実施済チェックを入れた際、実施日が空なら予定日または今日を自動補完
+  document.getElementById("modal-done-check").addEventListener("change", (e) => {
+    const actualInput = document.getElementById("modal-actual-date");
+    if (e.target.checked && !actualInput.value) {
+      actualInput.value = document.getElementById("modal-plan-date").value || new Date().toISOString().slice(0, 10);
+    }
+  });
+
+  document.getElementById("btn-add-link-row").addEventListener("click", () => {
+    addModalLinkRow("議事録", "", "");
+  });
+
+  document.getElementById("btn-save-modal").addEventListener("click", () => {
+    const id = document.getElementById("modal-ev-id").value;
+    const title = document.getElementById("modal-ev-title").value.trim() || "無題の研修・会議";
+    const month = parseInt(document.getElementById("modal-ev-month").value, 10);
+    const type = document.getElementById("modal-ev-type").value;
+    const quotaId = document.getElementById("modal-ev-quota").value;
+    const jointMode = document.getElementById("modal-ev-joint").value;
+    const planDate = document.getElementById("modal-plan-date").value;
+    const planTime = document.getElementById("modal-plan-time").value.trim();
+    const assignee = document.getElementById("modal-assignee").value.trim();
+    const done = document.getElementById("modal-done-check").checked;
+    const actualDate = document.getElementById("modal-actual-date").value;
+    const followup = document.getElementById("modal-followup-check").checked;
+    const memo = document.getElementById("modal-ev-memo").value.trim();
+
+    const links = [];
+    document.querySelectorAll("#modal-links-container .modal-link-row").forEach(row => {
+      const docType = row.querySelector(".link-type-sel").value;
+      const label = row.querySelector(".link-label-inp").value.trim() || docType;
+      const rawUrl = row.querySelector(".link-url-inp").value.trim();
+      const safeUrl = normalizeSafeUrl(rawUrl);
+      if (safeUrl) {
+        links.push({ docType, label, url: safeUrl });
+      }
+    });
+
+    if (modalCreatingNew) {
+      const list = getCustomEventsList();
+      list.push({
+        id: id,
+        defaultMonth: month,
+        type: type,
+        quotaId: quotaId,
+        badge: "追加登録",
+        title: title,
+        defaultJoint: jointMode,
+        desc: ""
+      });
+      saveCustomEventsList(list);
+    }
+
+    patchEventState(id, {
+      title,
+      month,
+      type,
+      quotaId,
+      jointMode,
+      planDate,
+      planTime,
+      assignee,
+      done,
+      actualDate,
+      followup,
+      links,
+      memo
+    });
+    closeEventModal();
+  });
+
+  document.getElementById("btn-delete-custom-ev").addEventListener("click", () => {
+    const id = document.getElementById("modal-ev-id").value;
+    if (!window.confirm("この追加項目を削除しますか？")) return;
+    const list = getCustomEventsList().filter(x => x.id !== id);
+    saveCustomEventsList(list);
+    const allCal = loadStorage(STORAGE_KEYS.calendar, {});
+    if (allCal[currentFiscalYear]) {
+      delete allCal[currentFiscalYear][id];
+      saveStorage(STORAGE_KEYS.calendar, allCal);
+    }
+    closeEventModal();
+    renderPortalAll();
+  });
+}
+
+// ==================== ポータル初期化 ====================
+function initPortal() {
+  const fySelect = document.getElementById("fiscal-year-select");
+  fySelect.value = currentFiscalYear;
+  document.getElementById("audit-fy-label").textContent = currentFiscalYear + "年度";
+
+  fySelect.addEventListener("change", () => {
+    currentFiscalYear = fySelect.value;
+    saveStorage(STORAGE_KEYS.fiscalYear, currentFiscalYear);
+    document.getElementById("audit-fy-label").textContent = currentFiscalYear + "年度";
+    renderPortalAll();
+    renderAuditSection();
+  });
+
+  document.querySelectorAll(".q-filter-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      currentQuotaFilter = btn.getAttribute("data-q-filter");
+      document.querySelectorAll(".q-filter-btn").forEach(b => {
+        b.className = "q-filter-btn bg-[#EFECE6] text-[#4A453E] px-3 py-1.5 rounded-lg text-xs font-semibold";
+      });
+      btn.className = "q-filter-btn bg-[#2F5D50] text-white px-3 py-1.5 rounded-lg text-xs font-semibold";
+      renderPortalAll();
+    });
+  });
+
+  document.querySelectorAll(".p-view-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      currentPortalView = btn.getAttribute("data-p-view");
+      document.querySelectorAll(".p-view-btn").forEach(b => {
+        b.className = "p-view-btn bg-[#EFECE6] text-[#4A453E] px-3 py-1.5 rounded-lg text-xs font-semibold";
+      });
+      btn.className = "p-view-btn bg-[#2F5D50] text-white px-3 py-1.5 rounded-lg text-xs font-semibold";
+      renderPortalAll();
+    });
+  });
+
+  document.querySelectorAll(".cal-filter-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      currentCalFilter = btn.getAttribute("data-cal-filter");
+      document.querySelectorAll(".cal-filter-btn").forEach(b => {
+        b.className = "cal-filter-btn bg-[#EFECE6] text-[#4A453E] px-2.5 py-1 rounded-lg text-xs font-medium";
+      });
+      btn.className = "cal-filter-btn bg-[#2F5D50] text-white px-2.5 py-1 rounded-lg text-xs font-medium";
+      renderPortalAll();
+    });
+  });
+
+  document.getElementById("btn-add-custom-event").addEventListener("click", () => {
+    openNewCustomEventModal();
+  });
+
+  document.getElementById("btn-reset-calendar").addEventListener("click", () => {
+    if (!window.confirm(currentFiscalYear + "年度の予定・実施チェック・登録リンクをすべて初期化しますか？（必要な場合は先にJSON保存を行ってください）")) return;
+    const all = loadStorage(STORAGE_KEYS.calendar, {});
+    all[currentFiscalYear] = {};
+    saveStorage(STORAGE_KEYS.calendar, all);
+    saveCustomEventsList([]);
+    renderPortalAll();
+  });
+
+  renderPortalAll();
+}
+
+// ==================== 2. 運営指導・保存書類チェックリスト（常備規程のDriveリンク対応） ====================
+function renderAuditSection() {
+  const baseState = loadStorage(STORAGE_KEYS.auditBase, {});
+  const baseUrls = loadStorage(STORAGE_KEYS.auditBaseUrls, {});
+  const baseGrid = document.getElementById("base-docs-grid");
+  baseGrid.innerHTML = "";
+  let baseDone = 0;
+
+  BASE_REGULATION_DOCS.forEach(doc => {
+    const checked = !!baseState[doc.id];
+    if (checked) baseDone++;
+    const docUrl = normalizeSafeUrl(baseUrls[doc.id] || "");
+
+    const box = document.createElement("div");
+    box.className = "p-3.5 rounded-xl border transition space-y-2 " +
+      (checked ? "bg-[#F4F8F6] border-[#B8D4C9]" : "bg-[#FAF9F6] border-[#E3DED4]");
+    box.innerHTML = `
+      <div class="flex items-start justify-between gap-2">
+        <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+          <input type="checkbox" class="base-doc-check mt-0.5 accent-[#2F5D50] w-4 h-4" data-doc-id="${doc.id}" ${checked ? "checked" : ""}>
+          <div class="text-xs">
+            <div class="font-bold ${checked ? "text-[#2F5D50]" : "text-[#2D2A26]"}">${doc.title}</div>
+            <div class="text-[#6B645B] mt-0.5 leading-relaxed">${doc.desc}</div>
+          </div>
+        </label>
+        ${docUrl ? `<a href="${escapeHtml(docUrl)}" target="_blank" rel="noopener noreferrer" class="shrink-0 px-2.5 py-1 rounded-lg bg-[#2F5D50] text-white text-[11px] font-bold hover:opacity-90">📄 開く ↗</a>` : ""}
+      </div>
+      <div class="pl-6 flex items-center gap-1.5">
+        <input type="url" class="base-doc-url-inp flex-1 px-2.5 py-1 rounded-lg border border-[#D6CFC2] bg-white text-[11px]" data-doc-id="${doc.id}" placeholder="GoogleドライブURLを貼り付けて自動保存..." value="${escapeHtml(docUrl)}">
+      </div>
+    `;
+    baseGrid.appendChild(box);
+  });
+
+  document.getElementById("base-doc-stat").textContent = baseDone + " / " + BASE_REGULATION_DOCS.length + " 整備済";
+
+  baseGrid.querySelectorAll(".base-doc-check").forEach(ch => {
+    ch.addEventListener("change", (e) => {
+      const st = loadStorage(STORAGE_KEYS.auditBase, {});
+      st[e.target.getAttribute("data-doc-id")] = e.target.checked;
+      saveStorage(STORAGE_KEYS.auditBase, st);
+      renderAuditSection();
+    });
+  });
+
+  baseGrid.querySelectorAll(".base-doc-url-inp").forEach(inp => {
+    inp.addEventListener("change", (e) => {
+      const urls = loadStorage(STORAGE_KEYS.auditBaseUrls, {});
+      urls[e.target.getAttribute("data-doc-id")] = normalizeSafeUrl(e.target.value);
+      saveStorage(STORAGE_KEYS.auditBaseUrls, urls);
+      renderAuditSection();
+    });
+  });
+
+  // 7書類×7領域マトリクス
+  const allMatrix = loadStorage(STORAGE_KEYS.auditMatrix, {});
+  const fyMatrix = allMatrix[currentFiscalYear] || {};
+  const tbody = document.getElementById("audit-matrix-tbody");
+  tbody.innerHTML = "";
+
+  let matrixDone = 0;
+  const matrixTotal = AUDIT_MATRIX_AREAS.length * SEVEN_DOC_COLS.length;
+
+  AUDIT_MATRIX_AREAS.forEach(area => {
+    const rowState = fyMatrix[area.id] || {};
+    let rowDoneCount = 0;
+    let cellsHtml = "";
+    SEVEN_DOC_COLS.forEach(col => {
+      const isChecked = !!rowState[col];
+      if (isChecked) {
+        rowDoneCount++;
+        matrixDone++;
+      }
+      cellsHtml += `
+        <td class="py-3 px-2 text-center">
+          <input type="checkbox" class="matrix-doc-check accent-[#2F5D50] w-4 h-4 cursor-pointer" data-area="${area.id}" data-col="${col}" ${isChecked ? "checked" : ""}>
+        </td>
+      `;
+    });
+
+    const rowComplete = rowDoneCount === SEVEN_DOC_COLS.length;
+    const tr = document.createElement("tr");
+    tr.className = rowComplete ? "bg-[#F4F8F6]" : "hover:bg-[#FAF9F6]";
+    tr.innerHTML = `
+      <td class="py-3 px-3">
+        <div class="font-bold text-[#2D2A26]">${area.name}</div>
+        <span class="inline-block mt-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EFECE6] text-[#4A453E]">${area.badge}</span>
+      </td>
+      ${cellsHtml}
+      <td class="py-3 px-2 text-center font-bold ${rowComplete ? "text-[#2F5D50]" : "text-[#6B645B]"}">${rowDoneCount}/7</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  tbody.querySelectorAll(".matrix-doc-check").forEach(ch => {
+    ch.addEventListener("change", (e) => {
+      const areaId = e.target.getAttribute("data-area");
+      const colId = e.target.getAttribute("data-col");
+      const store = loadStorage(STORAGE_KEYS.auditMatrix, {});
+      if (!store[currentFiscalYear]) store[currentFiscalYear] = {};
+      if (!store[currentFiscalYear][areaId]) store[currentFiscalYear][areaId] = {};
+      store[currentFiscalYear][areaId][colId] = e.target.checked;
+      saveStorage(STORAGE_KEYS.auditMatrix, store);
+      renderAuditSection();
+    });
+  });
+
+  const matrixPct = Math.round((matrixDone / matrixTotal) * 100);
+  document.getElementById("matrix-doc-stat").textContent = matrixDone + " / " + matrixTotal + "（" + matrixPct + "%）";
+  document.getElementById("audit-progress-bar").style.width = matrixPct + "%";
+
+  // きなり確認事項4項目
+  const savedVerify = loadStorage(STORAGE_KEYS.verifyItems, DEFAULT_VERIFY_ITEMS);
+  const verifyContainer = document.getElementById("verify-items-container");
+  verifyContainer.innerHTML = "";
+
+  savedVerify.forEach((item, idx) => {
+    const statusBadgeClass = item.status === "確認済"
+      ? "bg-[#E6F0EC] text-[#2F5D50]"
+      : item.status === "確認中"
+        ? "bg-[#EFECE6] text-[#4A453E]"
+        : "bg-[#FDF8F6] text-[#B85C38] border border-[#E8C5B8]";
+
+    const box = document.createElement("div");
+    box.className = "p-4 rounded-xl bg-[#FAF9F6] border border-[#E3DED4] space-y-2.5";
+    box.innerHTML = `
+      <div class="flex items-start justify-between gap-2">
+        <div class="text-xs font-bold text-[#2D2A26] leading-snug">${escapeHtml(item.title)}</div>
+        <select data-v-idx="${idx}" class="verify-status-select text-[11px] font-bold px-2.5 py-1 rounded-lg ${statusBadgeClass} focus:outline-none">
+          <option value="要確認" ${item.status === "要確認" ? "selected" : ""}>要確認</option>
+          <option value="確認中" ${item.status === "確認中" ? "selected" : ""}>確認中</option>
+          <option value="確認済" ${item.status === "確認済" ? "selected" : ""}>✓ 確認済</option>
+        </select>
+      </div>
+      <textarea data-v-idx="${idx}" rows="2" class="verify-memo-input w-full text-xs p-2.5 rounded-lg border border-[#D6CFC2] bg-white text-[#4A453E] focus:outline-none focus:ring-2 focus:ring-[#2F5D50]">${escapeHtml(item.memo)}</textarea>
+    `;
+    verifyContainer.appendChild(box);
+  });
+
+  verifyContainer.querySelectorAll(".verify-status-select").forEach(sel => {
+    sel.addEventListener("change", (e) => {
+      const i = parseInt(e.target.getAttribute("data-v-idx"), 10);
+      const list = loadStorage(STORAGE_KEYS.verifyItems, DEFAULT_VERIFY_ITEMS);
+      if (list[i]) {
+        list[i].status = e.target.value;
+        saveStorage(STORAGE_KEYS.verifyItems, list);
+        renderAuditSection();
+      }
+    });
+  });
+
+  verifyContainer.querySelectorAll(".verify-memo-input").forEach(ta => {
+    ta.addEventListener("change", (e) => {
+      const i = parseInt(e.target.getAttribute("data-v-idx"), 10);
+      const list = loadStorage(STORAGE_KEYS.verifyItems, DEFAULT_VERIFY_ITEMS);
+      if (list[i]) {
+        list[i].memo = e.target.value;
+        saveStorage(STORAGE_KEYS.verifyItems, list);
+      }
+    });
+  });
+}
+
+function initAuditSection() {
+  document.getElementById("btn-reset-audit").addEventListener("click", () => {
+    if (!window.confirm(currentFiscalYear + "年度の保存書類マトリクスのチェックを初期化しますか？")) return;
+    const store = loadStorage(STORAGE_KEYS.auditMatrix, {});
+    store[currentFiscalYear] = {};
+    saveStorage(STORAGE_KEYS.auditMatrix, store);
+    renderAuditSection();
+  });
+  renderAuditSection();
+}
+
+// ==================== 3. 概要タブ描画 ====================
+function wrapLabel(text) {
+  if (text.length <= 16) return text;
+  const parts = [];
+  for (let i = 0; i < text.length; i += 16) {
+    parts.push(text.slice(i, i + 16));
+  }
+  return parts;
+}
+
+function buildOverviewChart(mode) {
+  const ctx = document.getElementById("overviewChart").getContext("2d");
+  if (overviewChart) overviewChart.destroy();
+
+  const labels = [
+    wrapLabel("高齢者虐待防止研修"),
+    wrapLabel("感染症予防・まん延防止研修"),
+    wrapLabel("BCP研修（災害・感染症）"),
+    wrapLabel("カスハラ・ハラスメント研修"),
+    wrapLabel("医療安全管理研修（訪看）"),
+    wrapLabel("法定訓練（感染・災害BCP）"),
+    wrapLabel("感染症・BCP対策委員会"),
+    wrapLabel("虐待防止・身体拘束委員会"),
+    wrapLabel("医療安全・リスク委員会")
+  ];
+
+  const minData = [1, 1, 1, 1, 0, 2, 2, 1, 0];
+  const recData = mode === "careplan"
+    ? [1, 1, 2, 1, 0, 3, 2, 2, 2]
+    : [1, 1, 2, 1, 1, 3, 2, 2, 2];
+
+  overviewChart = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: labels,
+      datasets: [
+        { label: "法令上の最低回数（年）", data: minData, backgroundColor: "#2F5D50", borderRadius: 5 },
+        { label: "きなり推奨計画回数（年）", data: recData, backgroundColor: "#B85C38", borderRadius: 5 }
+      ]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: {
+          callbacks: { label: (context) => context.dataset.label + ": " + context.raw + "回/年" }
+        }
+      },
+      scales: {
+        x: { beginAtZero: true, suggestedMax: 4, ticks: { stepSize: 1, font: { size: 11 } } },
+        y: { ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+}
+
+function initOverviewMode() {
+  const btns = document.querySelectorAll(".office-mode-btn");
+  const note = document.getElementById("overview-mode-note");
+  const commNote = document.getElementById("kpi-committee-note");
+  const trainNote = document.getElementById("kpi-training-note");
+  btns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const mode = btn.getAttribute("data-office-mode");
+      btns.forEach(b => {
+        b.classList.remove("bg-white", "text-[#2F5D50]", "shadow-sm");
+        b.classList.add("text-[#4A453E]");
+      });
+      btn.classList.add("bg-white", "text-[#2F5D50]", "shadow-sm");
+      btn.classList.remove("text-[#4A453E]");
+
+      if (mode === "both") {
+        note.textContent = "表示中：きなり両事業所（訪問看護・居宅介護支援）合同運用ベース";
+        commNote.textContent = "虐待・身体拘束／感染症・BCP／医療安全・リスク（各年2回）";
+        trainNote.textContent = "虐待防止・感染症・BCP・カスハラ対策（＋訪看は医療安全を年1回必須化）";
+      } else if (mode === "nursing") {
+        note.textContent = "表示中：訪問看護ステーション（介護保険・医療保険基準＋令和8年改定）";
+        commNote.textContent = "感染対策（年2回以上）・虐待防止（年2回推奨）・医療安全（年2回）";
+        trainNote.textContent = "虐待・感染・BCP・カスハラ＋医療安全管理研修（きなり年1回必須方針）";
+      } else {
+        note.textContent = "表示中：居宅介護支援事業所（1人ケアマネ特例・特定事業所加算考慮）";
+        commNote.textContent = "感染対策（1名なら省略可・合同推奨）・虐待防止（省略不可・年2回推奨）";
+        trainNote.textContent = "虐待・感染・BCP・カスハラ対策＋2027年12月ケアマネ法定研修改正準備";
+      }
+      buildOverviewChart(mode);
+    });
+  });
+}
+
+// ==================== 4. 要件一覧エクスプローラー ====================
+function renderExplorer() {
+  const q = document.getElementById("search-input").value.trim().toLowerCase();
+  const tbody = document.getElementById("explorer-tbody");
+  const filtered = ITEMS.filter(item => {
+    const matchCat = currentCat === "all" || item.category === currentCat;
+    const matchOffice = currentOffice === "all" || item.offices.includes(currentOffice);
+    const haystack = (item.name + item.category + item.basis + item.notes + item.penalty).toLowerCase();
+    const matchQ = !q || haystack.includes(q);
+    return matchCat && matchOffice && matchQ;
+  });
+
+  document.getElementById("explorer-count").textContent = "表示件数：" + filtered.length + "件";
+  tbody.innerHTML = "";
+
+  filtered.forEach(item => {
+    const tr = document.createElement("tr");
+    tr.className = "hover:bg-[#FAF9F6] cursor-pointer transition";
+    const officeTags = item.offices.map(o =>
+      `<span class="inline-block px-2 py-0.5 rounded text-[11px] bg-[#EFECE6] text-[#4A453E] mr-1 mb-0.5">${o === "訪問看護" ? "訪看" : "居宅"}</span>`
+    ).join("");
+    const penColor = item.penalty.includes("減算") || item.penalty.includes("義務")
+      ? "text-[#B85C38] bg-[#FDF8F6] border border-[#E8C5B8]"
+      : "text-[#4A453E] bg-[#F7F5F0]";
+    tr.innerHTML = `
+      <td class="py-3 px-4 whitespace-nowrap"><span class="text-xs font-bold text-[#2F5D50]">${item.category}</span></td>
+      <td class="py-3 px-4 font-semibold text-[#2D2A26]">${item.name}</td>
+      <td class="py-3 px-4 whitespace-nowrap">${officeTags}</td>
+      <td class="py-3 px-4 text-xs text-[#4A453E]">${item.freqText}</td>
+      <td class="py-3 px-4 whitespace-nowrap"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${penColor}">${item.penalty}</span></td>
+    `;
+    tr.addEventListener("click", () => showDetail(item));
+    tbody.appendChild(tr);
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-xs text-[#6B645B]">条件に一致する項目が見つかりませんでした。</td></tr>`;
+  }
+}
+
+function showDetail(item) {
+  document.getElementById("detail-title").textContent = item.name;
+  document.getElementById("detail-badges").innerHTML = `
+    <span class="text-[11px] font-bold bg-[#E6F0EC] text-[#2F5D50] px-2.5 py-0.5 rounded-full">${item.category}</span>
+    <span class="text-[11px] font-bold bg-[#FDF8F6] text-[#B85C38] border border-[#E8C5B8] px-2.5 py-0.5 rounded-full">${item.penalty}</span>
+  `;
+  document.getElementById("detail-body").innerHTML = `
+    <div class="p-3 rounded-xl bg-[#FAF9F6] border border-[#E3DED4]">
+      <dt class="text-[11px] font-bold text-[#6B645B]">年間最低回数・きなり基準</dt>
+      <dd class="text-sm font-bold text-[#2D2A26] mt-0.5">${item.freqText}</dd>
+    </div>
+    <div class="p-3 rounded-xl bg-[#FAF9F6] border border-[#E3DED4]">
+      <dt class="text-[11px] font-bold text-[#6B645B]">新規採用時の取り扱い</dt>
+      <dd class="text-xs font-semibold text-[#2D2A26] mt-0.5">${item.newHire}</dd>
+    </div>
+    <div>
+      <dt class="text-[11px] font-bold text-[#6B645B]">根拠法令・通知</dt>
+      <dd class="text-xs text-[#4A453E] mt-1 leading-relaxed">${item.basis}</dd>
+    </div>
+    <div>
+      <dt class="text-[11px] font-bold text-[#6B645B]">実務上の重要ポイント・特例</dt>
+      <dd class="text-xs text-[#4A453E] mt-1 leading-relaxed">${item.notes}</dd>
+    </div>
+  `;
+}
+
+function initExplorerFilters() {
+  document.getElementById("search-input").addEventListener("input", renderExplorer);
+  document.querySelectorAll(".cat-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      currentCat = btn.getAttribute("data-cat");
+      document.querySelectorAll(".cat-btn").forEach(b => {
+        b.className = "cat-btn bg-[#EFECE6] text-[#4A453E] px-3 py-1.5 rounded-lg text-xs font-medium";
+      });
+      btn.className = "cat-btn bg-[#2F5D50] text-white px-3 py-1.5 rounded-lg text-xs font-medium";
+      renderExplorer();
+    });
+  });
+  document.querySelectorAll(".off-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      currentOffice = btn.getAttribute("data-office");
+      document.querySelectorAll(".off-btn").forEach(b => {
+        b.className = "off-btn bg-[#EFECE6] text-[#4A453E] px-2.5 py-1.5 rounded-lg text-xs font-medium";
+      });
+      btn.className = "off-btn bg-[#2F5D50] text-white px-2.5 py-1.5 rounded-lg text-xs font-medium";
+      renderExplorer();
+    });
+  });
+}
+
+// ==================== 5. 加算シミュレーター ====================
+function getSelectedAddons() {
+  const ids = [];
+  document.querySelectorAll(".addon-check:checked").forEach(ch => {
+    ids.push(ch.getAttribute("data-id"));
+  });
+  return ids;
+}
+
+function applyAddonSelection(selectedIds, persist = true) {
+  const idSet = new Set(selectedIds);
+  document.querySelectorAll(".addon-check").forEach(ch => {
+    ch.checked = idSet.has(ch.getAttribute("data-id"));
+  });
+  if (persist) {
+    saveStorage(STORAGE_KEYS.addons, Array.from(idSet));
+  }
+  updateSimulator(false);
+}
+
+function updateSimulator(persist = true) {
+  const selectedIds = getSelectedAddons();
+  if (persist) {
+    saveStorage(STORAGE_KEYS.addons, selectedIds);
+  }
+
+  const bothKinou = selectedIds.includes("kinou12") && selectedIds.includes("kinou34");
+  document.getElementById("kinou-overlap-alert").classList.toggle("hidden", !bothKinou);
+
+  const base = { training: 4, drill: 2, meeting: 3 };
+  const extra = { training: 0, drill: 0, meeting: 0 };
+  const docs = ["基本義務：年間計画表、所属別参加者名簿、資料、実施報告書、欠席者フォロー記録、委員会議事録、全職員への周知記録"];
+
+  selectedIds.forEach(id => {
+    const cfg = ADDONS[id];
+    if (cfg) {
+      extra.training += cfg.training;
+      extra.drill += cfg.drill;
+      extra.meeting += cfg.meeting;
+      docs.push(cfg.doc);
+    }
+  });
+
+  document.getElementById("sim-training-total").textContent = base.training + extra.training;
+  document.getElementById("sim-drill-total").textContent = base.drill + extra.drill;
+  document.getElementById("sim-meeting-total").textContent = base.meeting + extra.meeting;
+  document.getElementById("sim-docs-list").innerHTML = docs.map(d => `<li>${d}</li>`).join("");
+
+  const ctx = document.getElementById("simulatorChart").getContext("2d");
+  if (simulatorChart) simulatorChart.destroy();
+  simulatorChart = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: ["研修（年）", "訓練（年）", "委員会・定例会議（年）"],
+      datasets: [
+        { label: "基本の運営基準", data: [base.training, base.drill, base.meeting], backgroundColor: "#2F5D50", borderRadius: 6 },
+        { label: "加算による追加分", data: [extra.training, extra.drill, extra.meeting], backgroundColor: "#B85C38", borderRadius: 6 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { label: (c) => c.dataset.label + ": " + c.raw + "回" } }
+      },
+      scales: {
+        x: { stacked: true, ticks: { font: { size: 11 } } },
+        y: { stacked: true, beginAtZero: true, ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+}
+
+function initSimulator() {
+  const savedPreset = loadStorage(STORAGE_KEYS.customPreset, DEFAULT_KINARI_PRESET);
+  const initialSelection = loadStorage(STORAGE_KEYS.addons, savedPreset);
+
+  document.querySelectorAll(".addon-check").forEach(ch => {
+    ch.addEventListener("change", () => updateSimulator(true));
+  });
+  document.getElementById("preset-kinari").addEventListener("click", () => {
+    applyAddonSelection(loadStorage(STORAGE_KEYS.customPreset, DEFAULT_KINARI_PRESET), true);
+  });
+  document.getElementById("preset-save-custom").addEventListener("click", () => {
+    const current = getSelectedAddons();
+    saveStorage(STORAGE_KEYS.customPreset, current);
+    document.getElementById("sim-save-indicator").textContent = "⭐ 現在の選択（" + current.length + "件）をきなりプリセットとして更新しました";
+  });
+  document.getElementById("preset-nursing").addEventListener("click", () => {
+    applyAddonSelection(["teikyo", "kinou12", "kinou34", "seishin"], true);
+  });
+  document.getElementById("preset-careplan").addEventListener("click", () => {
+    applyAddonSelection(["tokutei"], true);
+  });
+  document.getElementById("preset-clear").addEventListener("click", () => {
+    applyAddonSelection([], true);
+  });
+
+  applyAddonSelection(initialSelection, false);
+}
+
+// ==================== JSONバックアップ保存・復元（全ドライブリンク・予定含む） ====================
+function initBackupControls() {
+  document.getElementById("btn-export-json").addEventListener("click", () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      app: "kinari_legal_requirements_portal_v2",
+      fiscalYear: currentFiscalYear,
+      driveFolders: loadStorage(STORAGE_KEYS.driveFolders, {}),
+      calendar: loadStorage(STORAGE_KEYS.calendar, {}),
+      customEvents: loadStorage(STORAGE_KEYS.customEvents, {}),
+      auditBase: loadStorage(STORAGE_KEYS.auditBase, {}),
+      auditBaseUrls: loadStorage(STORAGE_KEYS.auditBaseUrls, {}),
+      auditMatrix: loadStorage(STORAGE_KEYS.auditMatrix, {}),
+      verifyItems: loadStorage(STORAGE_KEYS.verifyItems, DEFAULT_VERIFY_ITEMS),
+      addons: loadStorage(STORAGE_KEYS.addons, DEFAULT_KINARI_PRESET),
+      customPreset: loadStorage(STORAGE_KEYS.customPreset, DEFAULT_KINARI_PRESET)
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const dateStr = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = "きなり研修議事録ポータルデータ_" + dateStr + ".json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById("input-import-json").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (data.fiscalYear) {
+          currentFiscalYear = String(data.fiscalYear);
+          saveStorage(STORAGE_KEYS.fiscalYear, currentFiscalYear);
+          document.getElementById("fiscal-year-select").value = currentFiscalYear;
+          document.getElementById("audit-fy-label").textContent = currentFiscalYear + "年度";
+        }
+        if (data.driveFolders && typeof data.driveFolders === "object") saveStorage(STORAGE_KEYS.driveFolders, data.driveFolders);
+        if (data.calendar && typeof data.calendar === "object") saveStorage(STORAGE_KEYS.calendar, data.calendar);
+        if (data.customEvents && typeof data.customEvents === "object") saveStorage(STORAGE_KEYS.customEvents, data.customEvents);
+        if (data.auditBase && typeof data.auditBase === "object") saveStorage(STORAGE_KEYS.auditBase, data.auditBase);
+        if (data.auditBaseUrls && typeof data.auditBaseUrls === "object") saveStorage(STORAGE_KEYS.auditBaseUrls, data.auditBaseUrls);
+        if (data.auditMatrix && typeof data.auditMatrix === "object") saveStorage(STORAGE_KEYS.auditMatrix, data.auditMatrix);
+        if (Array.isArray(data.verifyItems)) saveStorage(STORAGE_KEYS.verifyItems, data.verifyItems);
+        if (Array.isArray(data.addons)) saveStorage(STORAGE_KEYS.addons, data.addons);
+        if (Array.isArray(data.customPreset)) saveStorage(STORAGE_KEYS.customPreset, data.customPreset);
+
+        renderDriveFoldersBar();
+        renderPortalAll();
+        renderAuditSection();
+        applyAddonSelection(loadStorage(STORAGE_KEYS.addons, DEFAULT_KINARI_PRESET), false);
+        window.alert("ポータルデータ（予定・実施状況・Googleドライブリンク）を復元しました。");
+      } catch (err) {
+        window.alert("JSONファイルの読み込みに失敗しました。ファイル形式をご確認ください。");
+      }
+      e.target.value = "";
+    };
+    reader.readAsText(file);
+  });
+}
+
+// ==================== 初期化 ====================
+document.addEventListener("DOMContentLoaded", () => {
+  initNav();
+  initDriveFolderSettings();
+  initModalControls();
+  initPortal();
+  initAuditSection();
+  initOverviewMode();
+  buildOverviewChart("both");
+  initExplorerFilters();
+  renderExplorer();
+  showDetail(ITEMS[0]);
+  initSimulator();
+  initBackupControls();
+});
+</script>
+</body>
+</html>
