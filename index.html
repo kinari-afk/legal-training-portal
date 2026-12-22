@@ -1202,10 +1202,10 @@ body {
     <div class="bg-white rounded-2xl max-w-5xl w-full h-full flex flex-col border border-[#E2DDD2] shadow-2xl overflow-hidden text-sm">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DDD2] p-3">
         <h3 id="preview-title" class="font-bold text-[#252320] flex-1 basis-full sm:basis-0"></h3>
-        <a id="preview-open" href="#" target="_blank" rel="noopener noreferrer" class="tap-btn px-4 justify-center rounded-xl border border-[#D5CFC2] font-bold text-[#252320]">Googleで開く ↗</a>
+        <a id="preview-open" href="#" target="_blank" rel="noopener noreferrer" class="tap-btn px-4 justify-center rounded-xl border border-[#D5CFC2] font-bold text-[#252320]">Googleで開く・編集 ↗</a>
         <button type="button" id="btn-close-preview" class="tap-btn px-4 justify-center rounded-xl bg-[#265347] text-white font-bold">閉じる</button>
       </div>
-      <p class="px-3 py-2 text-xs text-[#696259] bg-[#FAF9F5] border-b border-[#EFECE5]">表示されないときは「Googleで開く」を押してください。</p>
+      <p class="px-3 py-2 text-xs text-[#696259] bg-[#FAF9F5] border-b border-[#EFECE5]">表示されないときは「Googleで開く・編集」を押してください。</p>
       <div class="relative flex-1">
         <p id="preview-loading" class="absolute inset-0 flex items-center justify-center text-[#696259]">読み込み中…</p>
         <iframe id="preview-frame" title="議事録・資料のプレビュー" class="absolute inset-0 w-full h-full border-0"></iframe>
@@ -1506,6 +1506,11 @@ function getPreviewUrl(rawUrl) {
 
 function previewAttr(url, title) {
   return getPreviewUrl(url) ? ` data-preview-title="${escapeHtml(title)}"` : "";
+}
+
+// 予定の会議に登録した議事録・記録の用紙。読むのではなく書くためのリンクなので、プレビューを通さずGoogleで直接開く
+function isWritableForm(ev, lk) {
+  return !ev.done && ["議事録", "訓練記録", "実施報告書"].includes(lk.docType || "議事録") && /^https:\/\/docs\.google\.com\/document\//.test(getPreviewUrl(lk.url));
 }
 
 let previewOpener = null;
@@ -1992,14 +1997,20 @@ function renderTodoList(events) {
     if (items.length === 0) return;
     total += items.length;
     const expanded = expandedTodoGroups.has(g.id);
-    const rows = (expanded ? items : items.slice(0, TODO_PREVIEW_COUNT)).map(ev => `
+    const rows = (expanded ? items : items.slice(0, TODO_PREVIEW_COUNT)).map(ev => {
+      const form = ev.links.find(lk => isWritableForm(ev, lk));
+      return `
       <li class="p-3 rounded-xl border ${g.row} flex items-center justify-between gap-3">
         <div class="min-w-0">
           <div class="text-sm font-bold text-[#252320]">${escapeHtml(ev.title)}</div>
           <div class="text-xs font-semibold ${g.text}">${escapeHtml(describeTodo(ev, g.id))}</div>
         </div>
-        <button type="button" data-open-modal="${ev.id}" class="shrink-0 px-3.5 rounded-xl text-xs font-bold ${g.btn}" aria-label="${escapeHtml(ev.title)}を${g.button}">${g.button}</button>
-      </li>`).join("");
+        <div class="shrink-0 flex flex-col sm:flex-row gap-1.5">
+          ${form ? `<a href="${escapeHtml(normalizeSafeUrl(form.url))}" target="_blank" rel="noopener noreferrer" class="tap-btn px-3.5 justify-center rounded-xl bg-[#265347] text-white text-xs font-bold" aria-label="${escapeHtml(ev.title)}の${escapeHtml(form.label || "議事録")}を書く">✏️ 書く ↗</a>` : ""}
+          <button type="button" data-open-modal="${ev.id}" class="px-3.5 rounded-xl text-xs font-bold ${g.btn}" aria-label="${escapeHtml(ev.title)}を${g.button}">${g.button}</button>
+        </div>
+      </li>`;
+    }).join("");
     const more = items.length > TODO_PREVIEW_COUNT
       ? `<button type="button" data-toggle-todo="${g.id}" aria-expanded="${expanded}" class="w-full rounded-xl bg-[#EFECE5] hover:bg-[#E4DFD5] text-xs font-bold text-[#4A453E]">${expanded ? "閉じる" : "残り" + (items.length - TODO_PREVIEW_COUNT) + "件を表示"}</button>`
       : "";
@@ -2275,7 +2286,8 @@ function buildEventCardHtml(ev) {
     const btns = ev.links.map(lk => {
       const safeUrl = normalizeSafeUrl(lk.url);
       const label = lk.label || lk.docType || "議事録・記録";
-      return `<a href="${escapeHtml(safeUrl)}"${previewAttr(safeUrl, ev.title + "　" + label)} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#265347] text-white text-xs font-bold hover:bg-[#1d4037] transition shadow-sm">📄 ${escapeHtml(label)}${getPreviewUrl(safeUrl) ? "を読む" : "を開く ↗"}</a>`;
+      const writable = isWritableForm(ev, lk);
+      return `<a href="${escapeHtml(safeUrl)}"${writable ? "" : previewAttr(safeUrl, ev.title + "　" + label)} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#265347] text-white text-xs font-bold hover:bg-[#1d4037] transition shadow-sm">${writable ? "✏️" : "📄"} ${escapeHtml(label)}${writable ? "を書く ↗" : getPreviewUrl(safeUrl) ? "を読む" : "を開く ↗"}</a>`;
     }).join("");
     linksHtml = `<div class="flex flex-wrap items-center gap-1.5 pt-1">${btns}</div>`;
   } else if (ev.done) {
@@ -2393,7 +2405,7 @@ function renderLedgerAndPrintTable(events, matchesFilter) {
         : `<input type="date" class="quick-plan-date num-font text-[13px] px-2 py-1 rounded-lg border border-[#D5CFC2] bg-white" data-ev-id="${ev.id}" value="${escapeHtml(ev.planDate)}">`;
 
       const linksBtns = ev.links.map(lk =>
-        `<a href="${escapeHtml(normalizeSafeUrl(lk.url))}"${previewAttr(lk.url, ev.title + "　" + (lk.label || lk.docType || "議事録"))} target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#265347] text-white text-[13px] font-bold hover:opacity-90 mr-1 mb-1">📄${escapeHtml(lk.label || lk.docType)}${getPreviewUrl(lk.url) ? "" : "↗"}</a>`
+        `<a href="${escapeHtml(normalizeSafeUrl(lk.url))}"${isWritableForm(ev, lk) ? "" : previewAttr(lk.url, ev.title + "　" + (lk.label || lk.docType || "議事録"))} target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#265347] text-white text-[13px] font-bold hover:opacity-90 mr-1 mb-1">${isWritableForm(ev, lk) ? "✏️" : "📄"}${escapeHtml(lk.label || lk.docType)}${isWritableForm(ev, lk) ? "を書く↗" : getPreviewUrl(lk.url) ? "" : "↗"}</a>`
       ).join("");
 
       tr.innerHTML = `
