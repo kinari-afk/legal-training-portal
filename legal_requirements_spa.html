@@ -12,6 +12,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script>
+<script>
+// 文字サイズの基準（ここを変えると画面全体の文字が変わります）
+if (window.tailwind) {
+  tailwind.config = { theme: { extend: { fontSize: { xs: ["14px", "21px"], sm: ["16px", "24px"] } } } };
+}
+</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
 :root {
@@ -142,6 +148,43 @@ body {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+/* 押しやすさ：PCは36px、スマホ・タブレット操作は44px以上を確保 */
+@media screen {
+  button, select, .tap-btn, main a.inline-flex,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+    min-height: 36px;
+  }
+  input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+  .tap-btn { display: inline-flex; align-items: center; }
+  .tap-target { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; cursor: pointer; }
+}
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+  button, select, .tap-btn, main a.inline-flex,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+    min-height: 44px;
+  }
+  label:has(input[type="checkbox"]) { min-height: 44px; }
+  .tap-target { min-width: 44px; min-height: 44px; }
+  /* 16px未満だとiPhoneが入力時に画面を自動拡大するため */
+  input, select, textarea { font-size: 16px !important; }
+}
+
+/* スマホ専用：折りたたみと、規定回数の表の縦積み表示 */
+.month-card { scroll-margin-top: 130px; }
+@media screen and (max-width: 767px) {
+  .sp-collapsed { display: none !important; }
+  #quota-table thead { display: none; }
+  #quota-table, #quota-table tbody { display: block; }
+  #quota-table tr { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 12px; }
+  #quota-table td { display: block; padding: 0; text-align: left; }
+  #quota-table td:first-child, #quota-table td:last-child { width: 100%; }
+  #quota-table td[data-label]::before { content: attr(data-label) " "; font-weight: 400; color: #696259; }
+}
+
 /* 運営指導・提出用のA4印刷最適化レイアウト */
 .print-only {
   display: none;
@@ -166,6 +209,13 @@ body {
     display: none !important;
   }
   #print-report-sheet {
+    display: block !important;
+  }
+  /* 閲覧確認記録を印刷するときは年間計画表を出さない */
+  #print-confirm-sheet, body.printing-confirm #print-report-sheet {
+    display: none !important;
+  }
+  body.printing-confirm #print-confirm-sheet {
     display: block !important;
   }
 }
@@ -194,7 +244,7 @@ body {
 
   <!-- グラスモーフィズム・スティッキーヘッダー -->
   <header class="bg-white/92 backdrop-blur-md border-b border-[#E2DDD2] sticky top-0 z-30 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 md:py-3">
       <div class="flex flex-col gap-2.5">
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
           <div class="flex items-center gap-3">
@@ -202,19 +252,21 @@ body {
               ✓
             </div>
             <div>
-              <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tracking-wide mb-0.5">
+              <div class="hidden md:flex flex-wrap items-center gap-1.5 text-[13px] font-semibold tracking-wide mb-0.5">
                 <span class="bg-[#E5F0EC] text-[#265347] px-2 py-0.5 rounded-md">訪看・居宅 合同ポータル</span>
                 <span class="bg-[#FDF5F2] text-[#B85635] px-2 py-0.5 rounded-md">4月〜翌3月 年度管理</span>
                 <span id="storage-status-badge" class="bg-[#EFECE5] text-[#4A453E] px-2 py-0.5 rounded-md">✓ 自動保存有効</span>
               </div>
               <h1 class="text-base sm:text-xl font-bold text-[#252320] leading-tight">
-                きなり 訪問看護・居宅介護支援 研修・訓練・議事録ポータル
+                <span class="md:hidden">きなり 研修ポータル</span>
+                <span class="hidden md:inline">きなり 訪問看護・居宅介護支援 研修・訓練・議事録ポータル</span>
               </h1>
             </div>
+            <button type="button" id="btn-header-menu" class="md:hidden ml-auto shrink-0 px-3 rounded-xl border border-[#D5CFC2] bg-white text-xs font-bold text-[#252320]" aria-expanded="false" aria-controls="header-actions">☰ その他</button>
           </div>
 
           <!-- チーム連携・印刷・バックアップ操作バー -->
-          <div class="flex flex-wrap items-center gap-1.5 text-xs no-print">
+          <div id="header-actions" class="sp-collapsed flex flex-wrap items-center gap-1.5 text-xs no-print">
             <button type="button" id="btn-copy-share-url" class="px-3 py-1.5 rounded-xl bg-[#265347] hover:bg-[#1e4238] text-white font-bold transition shadow-sm" title="予定とドライブURLを含んだ共有リンクをコピーしてスタッフへ送れます">
               🔗 チーム共有URL発行
             </button>
@@ -224,7 +276,7 @@ body {
             <button type="button" id="btn-export-json" class="px-2.5 py-1.5 rounded-xl border border-[#D5CFC2] bg-[#FAF9F5] hover:bg-[#EFECE5] text-[#4A453E] font-medium transition" title="JSONファイルとしてバックアップ保存します">
               📥 JSON保存
             </button>
-            <label class="px-2.5 py-1.5 rounded-xl border border-[#D5CFC2] bg-[#FAF9F5] hover:bg-[#EFECE5] text-[#4A453E] font-medium transition cursor-pointer" title="保存したJSONファイルを読み込みます">
+            <label class="tap-btn px-2.5 py-1.5 rounded-xl border border-[#D5CFC2] bg-[#FAF9F5] hover:bg-[#EFECE5] text-[#4A453E] font-medium transition cursor-pointer" title="保存したJSONファイルを読み込みます">
               📤 読込
               <input type="file" id="input-import-json" accept=".json" class="hidden">
             </label>
@@ -259,10 +311,10 @@ body {
                 <span class="num-font text-sm font-extrabold text-[#265347]" id="hero-ring-pct">0%</span>
               </div>
             </div>
-            <div class="space-y-1">
+            <div class="space-y-1 min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <label for="fiscal-year-select" class="text-xs font-bold text-[#696259]">対象年度</label>
-                <select id="fiscal-year-select" class="num-font px-3 py-1.5 rounded-xl border border-[#265347]/40 bg-[#E5F0EC] text-sm font-bold text-[#265347] focus:outline-none focus:ring-2 focus:ring-[#265347]">
+                <select id="fiscal-year-select" class="max-w-full num-font px-3 py-1.5 rounded-xl border border-[#265347]/40 bg-[#E5F0EC] text-sm font-bold text-[#265347] focus:outline-none focus:ring-2 focus:ring-[#265347]">
                   <option value="2026">2026年度（2026/4〜2027/3）</option>
                   <option value="2027">2027年度（2027/4〜2028/3）</option>
                   <option value="2028">2028年度（2028/4〜2029/3）</option>
@@ -270,7 +322,7 @@ body {
                 </select>
                 <span id="hero-summary-pill" class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#FAF9F5] border border-[#E2DDD2] text-[#4A453E]">全21件中 0件完了</span>
               </div>
-              <p class="text-xs text-[#696259]">
+              <p class="hidden md:block text-xs text-[#696259]">
                 訪問看護・居宅介護支援の合同研修・訓練・委員会ポータル。予定入れ・完了チェック・議事録ドライブ起動が1画面で完結します。
               </p>
             </div>
@@ -281,6 +333,9 @@ body {
             <div id="drive-folders-bar" class="flex flex-wrap items-center gap-2"></div>
             <button type="button" id="btn-open-folder-settings" class="px-3 py-1.5 rounded-lg border border-[#D5CFC2] bg-white hover:bg-[#EFECE5] text-xs font-semibold text-[#252320] transition">
               ⚙️ 格納フォルダURL設定
+            </button>
+            <button type="button" id="btn-open-confirm-settings" class="px-3 py-1.5 rounded-lg border border-[#D5CFC2] bg-white hover:bg-[#EFECE5] text-xs font-semibold text-[#252320] transition">
+              👥 職員名簿・閲覧確認
             </button>
           </div>
         </div>
@@ -309,59 +364,41 @@ body {
         </div>
       </div>
 
-      <!-- NEXT ACTION スマートフォーカスデッキ（今月の予定・直近/超過・記録URL漏れを自動ナビゲート） -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4" id="next-action-deck">
-        <div class="bg-white rounded-2xl p-4 border border-[#E2DDD2] shadow-sm space-y-2.5">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-[#265347]" id="focus-this-month-title">📌 今月のテーマ</span>
-            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#E5F0EC] text-[#265347]" id="focus-this-month-badge">確認中</span>
-          </div>
-          <div id="focus-this-month-body" class="space-y-2 text-xs"></div>
+      <!-- やることリスト（過ぎている → 今月・まもなく → 記録が足りない の順に自動表示） -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-[#E2DDD2] shadow-sm space-y-4" id="todo-deck">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-bold text-[#252320]">やることリスト</h2>
+          <span id="todo-total" class="text-xs font-bold px-3 py-1 rounded-full"></span>
         </div>
-
-        <div class="bg-white rounded-2xl p-4 border border-[#E2DDD2] shadow-sm space-y-2.5">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-[#946623]">🗓️ 直近の開催予定・期限アラート</span>
-            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#FBF6EC] text-[#946623]" id="focus-upcoming-badge">0件</span>
-          </div>
-          <div id="focus-upcoming-body" class="space-y-2 text-xs"></div>
-        </div>
-
-        <div class="bg-white rounded-2xl p-4 border border-[#E2DDD2] shadow-sm space-y-2.5">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-[#B85635]">📄 議事録URL・欠席フォロー確認</span>
-            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#FDF5F2] text-[#B85635]" id="focus-missing-badge">チェック</span>
-          </div>
-          <div id="focus-missing-body" class="space-y-2 text-xs"></div>
-        </div>
+        <div id="todo-body" class="space-y-4"></div>
       </div>
 
       <!-- 5指標KPIストリップ -->
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <div class="bg-white rounded-2xl p-4 border border-[#E2DDD2] shadow-sm">
-          <div class="text-[11px] font-semibold text-[#696259]">✅ 法定・必須規定クリア</div>
+          <div class="text-[13px] font-semibold text-[#696259]">✅ 法定・必須規定クリア</div>
           <div class="num-font text-2xl font-extrabold text-[#265347] mt-1" id="kpi-quota-cleared">0 / 12</div>
-          <div class="text-[11px] text-[#696259] mt-0.5">規定回数達成要件</div>
+          <div class="text-[13px] text-[#696259] mt-0.5">規定回数達成要件</div>
         </div>
         <div class="bg-white rounded-2xl p-4 border border-[#E2DDD2] shadow-sm">
-          <div class="text-[11px] font-semibold text-[#696259]">🏁 実施済イベント</div>
+          <div class="text-[13px] font-semibold text-[#696259]">🏁 実施済イベント</div>
           <div class="num-font text-2xl font-extrabold text-[#265347] mt-1" id="kpi-events-done">0 / 21</div>
-          <div class="text-[11px] text-[#696259] mt-0.5" id="kpi-events-pct">年間達成率 0%</div>
+          <div class="text-[13px] text-[#696259] mt-0.5" id="kpi-events-pct">年間達成率 0%</div>
         </div>
         <div class="bg-white rounded-2xl p-4 border border-[#E2DDD2] shadow-sm">
-          <div class="text-[11px] font-semibold text-[#696259]">🗓️ 未実施（予定入力済）</div>
+          <div class="text-[13px] font-semibold text-[#696259]">🗓️ 未実施（予定入力済）</div>
           <div class="num-font text-2xl font-extrabold text-[#946623] mt-1" id="kpi-events-scheduled">0 件</div>
-          <div class="text-[11px] text-[#696259] mt-0.5">開催予定日セット済</div>
+          <div class="text-[13px] text-[#696259] mt-0.5">開催予定日セット済</div>
         </div>
         <div class="bg-white rounded-2xl p-4 border border-[#E8C5B8] bg-[#FDF5F2] shadow-sm">
-          <div class="text-[11px] font-semibold text-[#B85635]">⚠️ 未実施（予定未入力）</div>
+          <div class="text-[13px] font-semibold text-[#B85635]">⚠️ 未実施（予定未入力）</div>
           <div class="num-font text-2xl font-extrabold text-[#B85635] mt-1" id="kpi-events-unscheduled">21 件</div>
-          <div class="text-[11px] text-[#8C462A] mt-0.5">予定日の登録待ち</div>
+          <div class="text-[13px] text-[#8C462A] mt-0.5">予定日の登録待ち</div>
         </div>
         <div class="bg-white rounded-2xl p-4 border border-[#E2DDD2] shadow-sm col-span-2 sm:col-span-1">
-          <div class="text-[11px] font-semibold text-[#696259]">📄 議事録ドライブ登録済</div>
+          <div class="text-[13px] font-semibold text-[#696259]">📄 議事録ドライブ登録済</div>
           <div class="num-font text-2xl font-extrabold text-[#265347] mt-1" id="kpi-links-registered">0 件</div>
-          <div class="text-[11px] text-[#696259] mt-0.5">ワンクリック閲覧可</div>
+          <div class="text-[13px] text-[#696259] mt-0.5">ワンクリック閲覧可</div>
         </div>
       </div>
 
@@ -369,21 +406,22 @@ body {
       <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E2DDD2] shadow-sm space-y-4">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div>
-            <h2 class="text-base sm:text-lg font-bold text-[#265347]">① 規定回数 充足・未完了トラッカー（4月〜翌3月：何が済んでいて、何が終わっていないか）</h2>
-            <p class="text-xs text-[#696259] mt-0.5">
+            <h2 class="text-base sm:text-lg font-bold text-[#265347]">① 規定回数 充足・未完了トラッカー<span class="hidden md:inline">（4月〜翌3月：何が済んでいて、何が終わっていないか）</span></h2>
+            <p class="hidden md:block text-xs text-[#696259] mt-0.5">
               1年間で達成すべき12要件の充足状況です。未完了の項目は右側の<strong>「📅 予定を入れる」</strong>からその場で予定登録でき、完了分は<strong>「📄 記録↗」</strong>からすぐ議事録を開けます。
             </p>
           </div>
-          <div class="flex flex-wrap gap-1.5 shrink-0" id="quota-filter-bar">
+          <button type="button" id="btn-toggle-quota" class="md:hidden w-full rounded-xl bg-[#EFECE5] text-xs font-bold text-[#4A453E]" aria-expanded="false" aria-controls="quota-body">12項目の内訳を見る</button>
+          <div class="sp-collapsed flex flex-wrap gap-1.5 shrink-0" id="quota-filter-bar">
             <button type="button" data-q-filter="all" class="q-filter-btn bg-[#265347] text-white px-3 py-1.5 rounded-xl text-xs font-bold">すべて（12）</button>
             <button type="button" data-q-filter="incomplete" class="q-filter-btn bg-[#EFECE5] text-[#4A453E] px-3 py-1.5 rounded-xl text-xs font-semibold">⏳ 未完了のみ</button>
             <button type="button" data-q-filter="done" class="q-filter-btn bg-[#EFECE5] text-[#4A453E] px-3 py-1.5 rounded-xl text-xs font-semibold">✅ 規定達成済</button>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div id="quota-body" class="sp-collapsed grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div class="lg:col-span-8 overflow-x-auto border border-[#E2DDD2] rounded-xl">
-            <table class="w-full text-left border-collapse text-xs">
+            <table id="quota-table" class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="bg-[#EFECE5] text-[#4A453E] border-b border-[#D5CFC2]">
                   <th class="py-2.5 px-3">法定・必須要件（訪看・居宅）</th>
@@ -402,7 +440,7 @@ body {
             <div class="chart-container chart-container-sm">
               <canvas id="calendarChart"></canvas>
             </div>
-            <div class="p-3 rounded-xl bg-white border border-[#E2DDD2] text-[11px] text-[#4A453E] leading-relaxed space-y-1">
+            <div class="p-3 rounded-xl bg-white border border-[#E2DDD2] text-[13px] text-[#4A453E] leading-relaxed space-y-1">
               <div class="font-bold text-[#265347]">💡 議事録作成を3秒にする新機能</div>
               <p>各カードの<strong>「📋 テンプレ」</strong>ボタンを押すと、両事業所名（訪問看護・居宅介護支援）と運営指導必須項目が入った議事録ひな形がコピーされます。Googleドキュメントにそのまま貼り付けてお使いください。</p>
             </div>
@@ -415,7 +453,7 @@ body {
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-[#265347]">② 4月〜3月 合同スケジュール＆議事録ポータル</h2>
-            <p class="text-xs text-[#696259] mt-0.5">
+            <p class="hidden md:block text-xs text-[#696259] mt-0.5">
               カード表示と台帳テーブル表示をワンクリックで切替可能。月リボンをクリックすると該当月へジャンプします。
             </p>
           </div>
@@ -440,7 +478,7 @@ body {
         <!-- 検索ボックス ＆ 状態フィルタ ＆ 種別フィルタ -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-[#EFECE5] items-center">
           <div class="lg:col-span-4 relative">
-            <input type="text" id="portal-search-input" placeholder="🔍 研修名・担当者・メモで絞り込み（ / キー）" class="w-full px-3.5 py-2 rounded-xl border border-[#D5CFC2] bg-[#FAF9F5] text-xs focus:outline-none focus:ring-2 focus:ring-[#265347]">
+            <input type="text" id="portal-search-input" placeholder="🔍 研修名・担当者で検索" class="w-full px-3.5 py-2 rounded-xl border border-[#D5CFC2] bg-[#FAF9F5] text-xs focus:outline-none focus:ring-2 focus:ring-[#265347]">
           </div>
           <div class="lg:col-span-5 flex flex-wrap gap-1.5" id="portal-view-group">
             <button type="button" data-p-view="months" class="p-view-btn bg-[#265347] text-white px-3 py-1.5 rounded-xl text-xs font-bold">すべて表示</button>
@@ -861,7 +899,7 @@ body {
               </tbody>
             </table>
           </div>
-          <p class="text-[11px] text-[#696259] bg-[#FAF9F5] p-3 rounded-lg border border-[#E2DDD2]">
+          <p class="text-[13px] text-[#696259] bg-[#FAF9F5] p-3 rounded-lg border border-[#E2DDD2]">
             ※施行日（2027年12月1日予定）より前に現行の有効期間が満了するケアマネジャーは、従来どおり更新研修の受講が必須です。
           </p>
         </div>
@@ -945,10 +983,10 @@ body {
     <section id="print-report-sheet" class="print-only space-y-4">
       <div class="border-b-2 border-black pb-2 flex justify-between items-end">
         <div>
-          <div class="text-xs font-bold">訪問看護ステーションきなり ／ 居宅介護支援事業所きなり（合同管理台帳）</div>
+          <div class="text-[12px] font-bold">訪問看護ステーションきなり ／ 居宅介護支援事業所きなり（合同管理台帳）</div>
           <h2 class="text-lg font-bold" id="print-sheet-title">2026年度 法定研修・法定訓練・委員会 年間実施計画兼実績管理表</h2>
         </div>
-        <div class="text-xs text-right" id="print-sheet-date">出力日：</div>
+        <div class="text-[12px] text-right" id="print-sheet-date">出力日：</div>
       </div>
       <table class="w-full border-collapse border border-black text-[10.5px]">
         <thead>
@@ -969,18 +1007,21 @@ body {
         ※合同開催時は議事録・実施報告書に両事業所名を明記し、参加者名簿・欠席者フォロー記録・周知記録をGoogleドライブ所定フォルダにて完結の日から5年間保存。
       </div>
     </section>
+
+    <!-- 印刷用：会議ごとの出欠・閲覧確認記録 -->
+    <section id="print-confirm-sheet" class="print-only"></section>
   </main>
 
   <!-- ==================== 予定入力・実施チェック・GoogleドライブURL登録モーダル ==================== -->
   <div id="event-edit-modal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-[#E2DDD2] shadow-2xl p-5 sm:p-6 space-y-4">
-      <div class="flex items-start justify-between gap-3 border-b border-[#EFECE5] pb-3">
+      <div class="flex flex-wrap sm:flex-nowrap items-start justify-between gap-3 border-b border-[#EFECE5] pb-3">
         <div>
-          <span id="modal-header-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#E5F0EC] text-[#265347]">予定・記録の編集</span>
+          <span id="modal-header-badge" class="text-[13px] font-bold px-2.5 py-0.5 rounded-full bg-[#E5F0EC] text-[#265347]">予定・記録の編集</span>
           <h3 id="modal-header-title" class="text-base sm:text-lg font-bold text-[#252320] mt-1">研修・訓練・委員会の詳細設定</h3>
         </div>
         <div class="flex items-center gap-1.5">
-          <button type="button" id="btn-modal-copy-template" class="px-3 py-1.5 rounded-xl bg-[#FBF6EC] border border-[#E6D5B8] text-[#946623] text-xs font-bold hover:bg-[#f5ebd6] transition" title="Googleドキュメントにそのまま貼り付けられる合同議事録テンプレートをコピーします">
+          <button type="button" id="btn-modal-copy-template" class="whitespace-nowrap px-3 py-1.5 rounded-xl bg-[#FBF6EC] border border-[#E6D5B8] text-[#946623] text-xs font-bold hover:bg-[#f5ebd6] transition" title="Googleドキュメントにそのまま貼り付けられる合同議事録テンプレートをコピーします">
             📋 議事録テンプレをコピー
           </button>
           <button type="button" id="btn-close-modal" class="text-xs font-bold text-[#696259] hover:text-[#252320] px-2.5 py-1.5 rounded-xl bg-[#EFECE5]">✕</button>
@@ -1071,13 +1112,21 @@ body {
         </div>
       </div>
 
+      <div class="p-4 rounded-xl bg-[#FAF9F5] border border-[#E2DDD2] space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-bold text-[#265347]">👥 出欠と、欠席者の閲覧確認</div>
+          <button type="button" id="btn-all-present" class="px-3 rounded-lg bg-[#E5F0EC] text-[#265347] font-bold">未入力を全員「出席」にする</button>
+        </div>
+        <div id="modal-attendance-list" class="space-y-2"></div>
+      </div>
+
       <div class="p-4 rounded-xl bg-white border-2 border-[#265347]/25 space-y-3">
         <div class="flex items-center justify-between">
           <div>
             <div class="text-xs font-bold text-[#265347]">📄 Googleドライブ 議事録・訓練記録・資料URL（クリックで開けるリンク）</div>
-            <p class="text-[11px] text-[#696259]">Googleドキュメント・スプレッドシート・PDF・フォルダのURLを複数登録できます。</p>
+            <p class="text-[13px] text-[#696259]">Googleドキュメント・スプレッドシート・PDF・フォルダのURLを複数登録できます。</p>
           </div>
-          <button type="button" id="btn-add-link-row" class="px-2.5 py-1 rounded-lg bg-[#E5F0EC] text-[#265347] text-xs font-bold hover:bg-[#d5e6df] transition">＋ リンク欄追加</button>
+          <button type="button" id="btn-add-link-row" class="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg bg-[#E5F0EC] text-[#265347] text-xs font-bold hover:bg-[#d5e6df] transition">＋ リンク欄追加</button>
         </div>
         <div id="modal-links-container" class="space-y-2"></div>
       </div>
@@ -1096,6 +1145,49 @@ body {
           <button type="button" id="btn-save-modal" class="px-5 py-2 rounded-xl bg-[#265347] text-white text-xs font-bold hover:opacity-90 shadow-sm">保存して反映</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== 職員名簿・閲覧確認の設定モーダル ==================== -->
+  <div id="confirm-settings-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-settings-title" class="fixed inset-0 z-50 hidden bg-black/50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-[#E2DDD2] shadow-2xl p-5 sm:p-6 space-y-5 text-xs">
+      <div class="flex items-start justify-between gap-3 border-b border-[#EFECE5] pb-3">
+        <div>
+          <h3 id="confirm-settings-title" class="text-lg font-bold text-[#252320]">職員名簿・閲覧確認</h3>
+          <p class="text-[#696259]">欠席者が会議録を読んだことを、押印の代わりにGoogleフォームの回答で残します。</p>
+        </div>
+        <button type="button" id="btn-close-confirm-settings" class="shrink-0 px-3 rounded-xl bg-[#EFECE5] font-bold text-[#4A453E]" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="staff-roster-input" class="block text-sm font-bold text-[#265347]">① 職員名簿</label>
+        <p class="text-[#696259]">1行に1人ずつ氏名を入れます。フォームの氏名の選択肢と同じ表記にしてください。</p>
+        <textarea id="staff-roster-input" rows="5" class="w-full px-3 py-2 rounded-xl border border-[#D5CFC2] bg-[#FAF9F5]"></textarea>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="confirm-form-url" class="block text-sm font-bold text-[#265347]">② 閲覧確認フォームのURL</label>
+        <input type="url" id="confirm-form-url" placeholder="https://docs.google.com/forms/d/e/.../viewform?usp=pp_url&entry.123=KAIGI" class="w-full px-3 py-2 rounded-xl border border-[#D5CFC2] bg-[#FAF9F5]">
+        <details class="rounded-xl bg-[#FAF9F5] border border-[#E2DDD2] p-3">
+          <summary class="font-bold cursor-pointer">フォームの作り方（最初の1回だけ）</summary>
+          <ol class="list-decimal pl-5 pt-2 space-y-1 text-[#4A453E]">
+            <li>Googleフォームで質問を3つ作り、すべて必須にします。「会議名」（記述式）、「氏名」（プルダウン）、「会議録を読み、内容を確認しました」（チェックボックス）</li>
+            <li>設定で、メールアドレスの収集を「確認済み」にします。回答した人のGoogleアカウントが記録に残ります。</li>
+            <li>回答タブから、回答をスプレッドシートにリンクします。</li>
+            <li>右上のメニューから事前入力用のリンクを作ります。「会議名」の欄に半角で <strong>KAIGI</strong> と入れ、できたURLを上の欄に貼ります。</li>
+          </ol>
+        </details>
+      </div>
+      <button type="button" id="btn-save-confirm-settings" class="w-full rounded-xl bg-[#265347] text-white text-sm font-bold">名簿とURLを保存する</button>
+
+      <div class="space-y-1.5 pt-4 border-t border-[#EFECE5]">
+        <label for="confirm-import-input" class="block text-sm font-bold text-[#265347]">③ フォームの回答を取り込む</label>
+        <p class="text-[#696259]">回答のスプレッドシートで表全体を選んでコピーし、ここに貼り付けます。同じ回答を何度貼っても重複しません。</p>
+        <textarea id="confirm-import-input" rows="4" class="w-full px-3 py-2 rounded-xl border border-[#D5CFC2] bg-[#FAF9F5]"></textarea>
+        <button type="button" id="btn-import-confirm" class="w-full rounded-xl border border-[#265347] text-[#265347] text-sm font-bold">回答を取り込む</button>
+        <p id="confirm-import-result" class="font-semibold text-[#252320]" role="status"></p>
+      </div>
+      <p class="text-[#696259]">氏名はこの端末に保存され、チーム共有URLとJSON保存にも含まれます。共有URLは職員以外に送らないでください。</p>
     </div>
   </div>
 
@@ -1123,7 +1215,8 @@ const STORAGE_KEYS = {
   auditMatrix: "kinari_legal_spa_audit_matrix_v1",
   verifyItems: "kinari_legal_spa_verify_v1",
   fiscalYear: "kinari_legal_spa_fy_v1",
-  portalLayout: "kinari_legal_spa_layout_v1"
+  portalLayout: "kinari_legal_spa_layout_v1",
+  confirmSettings: "kinari_legal_spa_confirm_settings_v1"
 };
 
 const DEFAULT_KINARI_PRESET = ["teikyo", "kinou12", "kinou34", "seishin", "tokutei"];
@@ -1425,7 +1518,23 @@ function switchTab(target) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+// スマホ用の開閉ボタン。PCでは .sp-collapsed が効かないため常に表示される
+function bindCollapse(buttonId, targetIds, openLabel, closeLabel, onOpen) {
+  const btn = document.getElementById(buttonId);
+  btn.addEventListener("click", () => {
+    const open = btn.getAttribute("aria-expanded") !== "true";
+    btn.setAttribute("aria-expanded", String(open));
+    btn.textContent = open ? closeLabel : openLabel;
+    targetIds.forEach(id => document.getElementById(id).classList.toggle("sp-collapsed", !open));
+    if (open && onOpen) onOpen();
+  });
+}
+
 function initNav() {
+  bindCollapse("btn-header-menu", ["header-actions"], "☰ その他", "✕ 閉じる");
+  bindCollapse("btn-toggle-quota", ["quota-filter-bar", "quota-body"], "12項目の内訳を見る", "内訳を閉じる", () => {
+    if (calendarChart) calendarChart.resize();
+  });
   document.querySelectorAll(".nav-btn").forEach(btn => {
     btn.addEventListener("click", () => switchTab(btn.getAttribute("data-nav")));
   });
@@ -1511,6 +1620,7 @@ function getMergedEventsForYear() {
     const st = stateMap[ev.id] || {};
     const actualDate = st.actualDate !== undefined ? st.actualDate : (st.done ? (st.date || "") : "");
     const planDate = st.planDate !== undefined ? st.planDate : (!st.done ? (st.date || "") : "");
+    const attendance = Array.isArray(st.attendance) ? st.attendance.filter(a => a && a.name) : [];
     const links = Array.isArray(st.links) ? st.links.filter(l => l && normalizeSafeUrl(l.url)) : [];
 
     return {
@@ -1524,7 +1634,9 @@ function getMergedEventsForYear() {
       jointMode: st.jointMode || ev.defaultJoint || "訪看・居宅 合同",
       desc: ev.desc || "",
       done: !!st.done,
-      followup: !!st.followup,
+      attendance: attendance,
+      // 出欠を登録した会議は、欠席者全員の閲覧確認がそろった時点で自動的に「済」
+      followup: attendance.length > 0 ? pendingReaders(attendance).length === 0 : !!st.followup,
       planDate: planDate,
       planTime: st.planTime || "",
       assignee: st.assignee || "",
@@ -1545,91 +1657,131 @@ function patchEventState(eventId, patch, toastMsg) {
   if (toastMsg) showToast(toastMsg);
 }
 
-// ==================== NEXT ACTION スマートフォーカスデッキ描画 ====================
-function renderNextActionDeck(events) {
-  const now = new Date();
-  const currentMonth = now.getMonth() + 1; // 1..12
-  const todayIso = now.toISOString().slice(0, 10);
+// ==================== 日付・期限の判定 ====================
+// toISOString() は世界標準時のため、日本の朝9時前は前日になる。端末の日付を使う。
+function localTodayIso() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
 
-  // 1. 今月の予定項目
-  const thisMonthEvents = events.filter(e => e.month === currentMonth);
-  const thisMonthDone = thisMonthEvents.filter(e => e.done).length;
-  document.getElementById("focus-this-month-title").textContent = "📌 今月（" + currentMonth + "月）の計画アイテム";
-  document.getElementById("focus-this-month-badge").textContent = thisMonthDone + " / " + thisMonthEvents.length + " 完了";
+// 計画月を年度込みの通し番号にする（1〜3月は翌年）
+function eventMonthIndex(ev) {
+  return (parseInt(currentFiscalYear, 10) + (ev.month >= 4 ? 0 : 1)) * 12 + ev.month;
+}
 
-  const tmBody = document.getElementById("focus-this-month-body");
-  if (thisMonthEvents.length === 0) {
-    tmBody.innerHTML = `<p class="text-[#696259]">今月の登録アイテムはありません。</p>`;
-  } else {
-    tmBody.innerHTML = thisMonthEvents.map(ev => {
-      const icon = ev.done ? "✅" : ev.planDate ? "🗓️" : "⚪";
-      return `
-        <div class="p-2.5 rounded-xl bg-[#FAF9F5] border border-[#E2DDD2] flex items-center justify-between gap-2">
-          <div class="truncate">
-            <span class="mr-1">${icon}</span>
-            <span class="font-bold text-[#252320]">${escapeHtml(ev.title)}</span>
-          </div>
-          <button type="button" data-open-modal="${ev.id}" class="shrink-0 px-2 py-1 rounded-lg bg-white border border-[#D5CFC2] hover:bg-[#EFECE5] font-bold text-[11px] text-[#265347]">${ev.done ? "記録" : "予定"}</button>
+function currentMonthIndex() {
+  const d = new Date();
+  return d.getFullYear() * 12 + d.getMonth() + 1;
+}
+
+function daysUntil(iso) {
+  return Math.round((new Date(iso + "T00:00:00") - new Date(localTodayIso() + "T00:00:00")) / 86400000);
+}
+
+// overdue: 予定日または計画月を過ぎて未実施 / soon: 今月または30日以内 / record: 実施済だが記録不足 / later / complete
+function getEventStatus(ev) {
+  if (ev.done) return ev.links.length === 0 || !ev.followup ? "record" : "complete";
+  if (ev.planDate) {
+    const days = daysUntil(ev.planDate);
+    return days < 0 ? "overdue" : days <= 30 ? "soon" : "later";
+  }
+  const diff = eventMonthIndex(ev) - currentMonthIndex();
+  return diff < 0 ? "overdue" : diff === 0 ? "soon" : "later";
+}
+
+// ==================== やることリスト描画 ====================
+const TODO_PREVIEW_COUNT = 3;
+const expandedTodoGroups = new Set();
+
+function describeTodo(ev, status) {
+  if (status === "record") {
+    const missing = [];
+    if (ev.links.length === 0) missing.push("議事録URLが未登録");
+    if (ev.attendance.length > 0) {
+      const names = pendingReaders(ev.attendance).map(a => a.name);
+      if (names.length > 0) missing.push("閲覧確認待ち " + names.length + "名（" + names.join("、") + "）");
+    } else if (!ev.followup) {
+      missing.push("欠席フォローが未チェック");
+    }
+    return missing.join("・");
+  }
+  if (!ev.planDate) return ev.month + "月の計画・予定日が未入力";
+  const days = daysUntil(ev.planDate);
+  const when = days < 0 ? Math.abs(days) + "日超過" : days === 0 ? "本日開催" : "あと" + days + "日";
+  return ev.planDate.replace(/-/g, "/") + " 予定・" + when;
+}
+
+function renderTodoList(events) {
+  const groups = [
+    { id: "overdue", title: "過ぎています", hint: "実施済みなら「実施済」にチェック、まだなら新しい予定日を入れてください。", button: "入力する", text: "text-[#B85635]", row: "bg-[#FDF5F2] border-[#E8C5B8]", btn: "bg-[#B85635] text-white" },
+    { id: "soon", title: "今月・まもなく", hint: "", button: "開く", text: "text-[#946623]", row: "bg-[#FBF6EC] border-[#E6D5B8]", btn: "bg-white border border-[#D5CFC2] text-[#252320]" },
+    { id: "record", title: "記録が足りません", hint: "", button: "登録する", text: "text-[#265347]", row: "bg-[#FAF9F5] border-[#E2DDD2]", btn: "bg-white border border-[#D5CFC2] text-[#265347]" }
+  ];
+  const sortKey = ev => ev.planDate || Math.floor((eventMonthIndex(ev) - 1) / 12) + "-" + String(ev.month).padStart(2, "0");
+
+  let total = 0;
+  let html = "";
+  groups.forEach(g => {
+    const items = events.filter(e => getEventStatus(e) === g.id).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+    if (items.length === 0) return;
+    total += items.length;
+    const expanded = expandedTodoGroups.has(g.id);
+    const rows = (expanded ? items : items.slice(0, TODO_PREVIEW_COUNT)).map(ev => `
+      <li class="p-3 rounded-xl border ${g.row} flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-sm font-bold text-[#252320]">${escapeHtml(ev.title)}</div>
+          <div class="text-xs font-semibold ${g.text}">${escapeHtml(describeTodo(ev, g.id))}</div>
         </div>
-      `;
-    }).join("");
+        <button type="button" data-open-modal="${ev.id}" class="shrink-0 px-3.5 rounded-xl text-xs font-bold ${g.btn}" aria-label="${escapeHtml(ev.title)}を${g.button}">${g.button}</button>
+      </li>`).join("");
+    const more = items.length > TODO_PREVIEW_COUNT
+      ? `<button type="button" data-toggle-todo="${g.id}" aria-expanded="${expanded}" class="w-full rounded-xl bg-[#EFECE5] hover:bg-[#E4DFD5] text-xs font-bold text-[#4A453E]">${expanded ? "閉じる" : "残り" + (items.length - TODO_PREVIEW_COUNT) + "件を表示"}</button>`
+      : "";
+    html += `
+      <div class="space-y-2">
+        <h3 class="text-sm font-bold ${g.text}">${g.title}（${items.length}件）</h3>
+        ${g.hint ? `<p class="text-xs text-[#696259]">${g.hint}</p>` : ""}
+        <ul class="space-y-2">${rows}</ul>
+        ${more}
+      </div>`;
+  });
+
+  if (total === 0) {
+    html = `<p class="text-sm font-semibold text-[#265347]">いま対応が必要なものはありません。</p>`;
+  }
+  const next = events
+    .filter(e => getEventStatus(e) === "later" && e.planDate)
+    .sort((a, b) => a.planDate.localeCompare(b.planDate))[0];
+  if (next) {
+    html += `<p class="text-xs text-[#696259]">その次の予定：${escapeHtml(next.planDate.replace(/-/g, "/"))} ${escapeHtml(next.title)}</p>`;
   }
 
-  // 2. 直近の開催予定 ＆ 予定日超過アラート
-  const upcoming = events
-    .filter(e => !e.done && e.planDate)
-    .sort((a, b) => a.planDate.localeCompare(b.planDate));
+  const badge = document.getElementById("todo-total");
+  badge.textContent = total === 0 ? "対応なし" : "あわせて" + total + "件";
+  badge.className = "text-xs font-bold px-3 py-1 rounded-full " + (total === 0 ? "bg-[#E5F0EC] text-[#265347]" : "bg-[#EFECE5] text-[#252320]");
+  const body = document.getElementById("todo-body");
+  body.innerHTML = html;
+  body.querySelectorAll("[data-toggle-todo]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-toggle-todo");
+      if (!expandedTodoGroups.delete(id)) expandedTodoGroups.add(id);
+      renderPortalAll();
+      const again = document.querySelector(`[data-toggle-todo="${id}"]`);
+      if (again) again.focus({ preventScroll: true });
+    });
+  });
+}
 
-  document.getElementById("focus-upcoming-badge").textContent = upcoming.length + "件の予定";
-  const upBody = document.getElementById("focus-upcoming-body");
-  if (upcoming.length === 0) {
-    upBody.innerHTML = `<p class="text-[#696259] leading-relaxed">現在、予定日が入力された未実施項目はありません。下のカードまたは「予定を入れる」から日程を登録できます。</p>`;
-  } else {
-    upBody.innerHTML = upcoming.slice(0, 3).map(ev => {
-      const diffDays = Math.ceil((new Date(ev.planDate + "T00:00:00") - new Date(todayIso + "T00:00:00")) / 86400000);
-      const dayBadge = diffDays < 0
-        ? `<span class="text-[#B85635] font-extrabold">${Math.abs(diffDays)}日超過</span>`
-        : diffDays === 0
-          ? `<span class="text-[#B85635] font-extrabold">本日開催</span>`
-          : `<span class="text-[#946623] font-bold">あと${diffDays}日</span>`;
-      return `
-        <div class="p-2.5 rounded-xl bg-[#FAF9F5] border border-[#E2DDD2] flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="num-font text-[11px] text-[#696259]">${escapeHtml(ev.planDate.replace(/-/g, "/"))} ・ ${dayBadge}</div>
-            <div class="font-bold text-[#252320] truncate">${escapeHtml(ev.title)}</div>
-          </div>
-          <button type="button" data-open-modal="${ev.id}" class="shrink-0 px-2 py-1 rounded-lg bg-white border border-[#D5CFC2] hover:bg-[#EFECE5] font-bold text-[11px] text-[#252320]">開く</button>
-        </div>
-      `;
-    }).join("");
-  }
+// ==================== 月カードの開閉（スマホのみ。PCでは常に全月を表示） ====================
+let openMonths = new Set();
+let openMonthsYear = null;
 
-  // 3. 実施済なのにGoogleドライブURL未登録 または 欠席者フォロー未完の項目
-  const missingDocs = events.filter(e => e.done && (e.links.length === 0 || !e.followup));
-  const mBadge = document.getElementById("focus-missing-badge");
-  const mBody = document.getElementById("focus-missing-body");
-
-  if (missingDocs.length === 0) {
-    const anyDone = events.some(e => e.done);
-    mBadge.textContent = anyDone ? "✓ 記録完備" : "待機中";
-    mBody.innerHTML = anyDone
-      ? `<p class="text-[#265347] font-semibold leading-relaxed">素晴らしいです！実施済みの全項目にGoogleドライブ記録URLと欠席フォローが揃っています。</p>`
-      : `<p class="text-[#696259] leading-relaxed">実施済にした項目で「ドライブ議事録URL」や「欠席者フォロー」が漏れているものがあれば、ここに自動通知されます。</p>`;
-  } else {
-    mBadge.textContent = "要確認 " + missingDocs.length + "件";
-    mBody.innerHTML = missingDocs.slice(0, 3).map(ev => {
-      const reason = ev.links.length === 0 ? "⚠ 議事録URL未登録" : "⚠ 欠席フォロー未チェック";
-      return `
-        <div class="p-2.5 rounded-xl bg-[#FDF5F2] border border-[#E8C5B8] flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="text-[10px] font-bold text-[#B85635]">${reason}</div>
-            <div class="font-bold text-[#252320] truncate">${escapeHtml(ev.title)}</div>
-          </div>
-          <button type="button" data-open-modal="${ev.id}" class="shrink-0 px-2.5 py-1 rounded-lg bg-[#B85635] text-white font-bold text-[11px]">登録</button>
-        </div>
-      `;
-    }).join("");
-  }
+function ensureOpenMonths() {
+  if (openMonthsYear === currentFiscalYear) return;
+  openMonthsYear = currentFiscalYear;
+  const month = new Date().getMonth() + 1;
+  // 表示中の年度に今月が含まれなければ4月を開く
+  openMonths = new Set([eventMonthIndex({ month }) === currentMonthIndex() ? month : 4]);
 }
 
 // ==================== 12か月クイックジャンプリボン描画 ====================
@@ -1642,7 +1794,9 @@ function renderMonthJumpRibbon(events) {
     const allDone = mEvents.length > 0 && mEvents.every(e => e.done);
     const someActive = mEvents.some(e => e.done || e.planDate);
 
-    const dotClass = allDone
+    const dotClass = mEvents.some(e => getEventStatus(e) === "overdue")
+      ? "bg-[#B85635]"
+      : allDone
       ? "bg-[#265347]"
       : someActive
         ? "bg-[#946623]"
@@ -1651,15 +1805,19 @@ function renderMonthJumpRibbon(events) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F5] hover:bg-[#E5F0EC] hover:border-[#265347]/40 text-xs font-bold text-[#252320] transition";
-    btn.innerHTML = `<span class="w-2 h-2 rounded-full ${dotClass}"></span><span>${fm.label}</span><span class="num-font text-[10px] text-[#696259]">(${mEvents.filter(e => e.done).length}/${mEvents.length})</span>`;
+    btn.innerHTML = `<span class="w-2 h-2 rounded-full ${dotClass}"></span><span>${fm.label}</span><span class="num-font text-[12px] text-[#696259]">(${mEvents.filter(e => e.done).length}/${mEvents.length})</span>`;
     btn.addEventListener("click", () => {
       if (currentPortalLayout === "table") {
         const row = document.getElementById("ledger-month-" + fm.month);
         if (row) row.scrollIntoView({ behavior: "smooth", block: "center" });
       } else {
+        if (!openMonths.has(fm.month)) {
+          openMonths.add(fm.month);
+          renderPortalAll();
+        }
         const card = document.getElementById("month-card-" + fm.month);
         if (card) {
-          card.scrollIntoView({ behavior: "smooth", block: "center" });
+          card.scrollIntoView({ behavior: "smooth", block: "start" });
           card.classList.add("ring-2", "ring-[#265347]");
           setTimeout(() => card.classList.remove("ring-2", "ring-[#265347]"), 1400);
         } else {
@@ -1671,7 +1829,7 @@ function renderMonthJumpRibbon(events) {
           renderPortalAll();
           setTimeout(() => {
             const target = document.getElementById("month-card-" + fm.month);
-            if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
+            if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
           }, 60);
         }
       }
@@ -1761,11 +1919,11 @@ function renderQuotaTrackerAndStats(events) {
           <span class="font-bold ${typeColor}">[${q.type}]</span>
           <span class="font-bold text-[#252320]">${escapeHtml(q.name)}</span>
         </div>
-        <span class="text-[10px] text-[#696259]">${escapeHtml(q.riskBadge)}</span>
+        <span class="text-[12px] text-[#696259]">${escapeHtml(q.riskBadge)}</span>
       </td>
-      <td class="num-font py-2.5 px-2 text-center font-semibold text-[#4A453E] whitespace-nowrap">${quotaLabel}</td>
-      <td class="num-font py-2.5 px-2 text-center font-extrabold ${isTargetMet ? "text-[#265347]" : "text-[#252320]"}">${doneList.length}回</td>
-      <td class="num-font py-2.5 px-2 text-center font-bold text-[#946623]">${schedList.length}回</td>
+      <td data-label="規定" class="num-font py-2.5 px-2 text-center font-semibold text-[#4A453E] whitespace-nowrap">${quotaLabel}</td>
+      <td data-label="実施済" class="num-font py-2.5 px-2 text-center font-extrabold ${isTargetMet ? "text-[#265347]" : "text-[#252320]"}">${doneList.length}回</td>
+      <td data-label="予定済" class="num-font py-2.5 px-2 text-center font-bold text-[#946623]">${schedList.length}回</td>
       <td class="py-2.5 px-3 space-y-1.5">
         <div>${statusHtml}</div>
         <div class="flex flex-wrap gap-1">${detailPills.join("")}</div>
@@ -1822,8 +1980,7 @@ function renderQuotaTrackerAndStats(events) {
 
 // ==================== 個別イベントカードHTML生成 ====================
 function buildEventCardHtml(ev) {
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const isOverdue = !ev.done && ev.planDate && ev.planDate < todayIso;
+  const isOverdue = getEventStatus(ev) === "overdue";
 
   const accentBar = ev.type === "研修" ? "accent-bar-train" : ev.type === "訓練" ? "accent-bar-drill" : "accent-bar-comm";
   const typeStyle = ev.type === "研修"
@@ -1835,14 +1992,16 @@ function buildEventCardHtml(ev) {
   let statusChip = "";
   if (ev.done) {
     const dText = ev.actualDate ? ev.actualDate.replace(/-/g, "/") : "日付未記入";
-    statusChip = `<span class="num-font text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#265347] text-white">✅ 実施済 ${escapeHtml(dText)}</span>`;
+    statusChip = `<span class="num-font text-[13px] font-bold px-2.5 py-0.5 rounded-full bg-[#265347] text-white">✅ 実施済 ${escapeHtml(dText)}</span>`;
   } else if (ev.planDate) {
     const pText = ev.planDate.replace(/-/g, "/") + (ev.planTime ? " " + ev.planTime : "");
     statusChip = isOverdue
-      ? `<span class="num-font text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FDF5F2] text-[#B85635] border border-[#B85635]">⏰ 超過 ${escapeHtml(pText)}</span>`
-      : `<span class="num-font text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FBF6EC] text-[#946623] border border-[#D4B483]">🗓️ 予定 ${escapeHtml(pText)}</span>`;
+      ? `<span class="num-font text-[13px] font-bold px-2.5 py-0.5 rounded-full bg-[#FDF5F2] text-[#B85635] border border-[#B85635]">⏰ 超過 ${escapeHtml(pText)}</span>`
+      : `<span class="num-font text-[13px] font-bold px-2.5 py-0.5 rounded-full bg-[#FBF6EC] text-[#946623] border border-[#D4B483]">🗓️ 予定 ${escapeHtml(pText)}</span>`;
+  } else if (isOverdue) {
+    statusChip = `<span class="text-[13px] font-bold px-2.5 py-0.5 rounded-full bg-[#FDF5F2] text-[#B85635] border border-[#B85635]">⏰ 時期超過・未入力</span>`;
   } else {
-    statusChip = `<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#EFECE5] text-[#696259]">⚪ 予定未設定</span>`;
+    statusChip = `<span class="text-[13px] font-semibold px-2.5 py-0.5 rounded-full bg-[#EFECE5] text-[#696259]">⚪ 予定未設定</span>`;
   }
 
   let linksHtml = "";
@@ -1856,7 +2015,7 @@ function buildEventCardHtml(ev) {
   } else if (ev.done) {
     linksHtml = `
       <div class="pt-1">
-        <button type="button" data-open-modal="${ev.id}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FDF5F2] border border-[#E8C5B8] text-[#B85635] text-[11px] font-bold hover:bg-[#f7ebe6]">
+        <button type="button" data-open-modal="${ev.id}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FDF5F2] border border-[#E8C5B8] text-[#B85635] text-[13px] font-bold hover:bg-[#f7ebe6]">
           ⚠ ドライブ議事録URLが未登録です（＋登録）
         </button>
       </div>
@@ -1868,25 +2027,25 @@ function buildEventCardHtml(ev) {
     footerRow = `
       <div class="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-[#EFECE5]">
         <div class="flex items-center gap-1">
-          <span class="text-[11px] font-bold text-[#946623]">📅予定:</span>
-          <input type="date" class="quick-plan-date num-font text-[11px] px-2 py-1 rounded-lg border border-[#D5CFC2] bg-white text-[#252320] font-semibold" data-ev-id="${ev.id}" value="${escapeHtml(ev.planDate)}">
+          <span class="text-[13px] font-bold text-[#946623]">📅予定:</span>
+          <input type="date" class="quick-plan-date num-font text-[13px] px-2 py-1 rounded-lg border border-[#D5CFC2] bg-white text-[#252320] font-semibold" data-ev-id="${ev.id}" value="${escapeHtml(ev.planDate)}">
         </div>
         <div class="flex items-center gap-1">
-          <button type="button" data-copy-tpl="${ev.id}" class="px-2 py-1 rounded-lg bg-[#FBF6EC] border border-[#E6D5B8] hover:bg-[#f5ebd6] text-[11px] font-bold text-[#946623]" title="Googleドキュメント用議事録テンプレートをコピー">📋テンプレ</button>
-          <button type="button" data-open-modal="${ev.id}" class="px-2.5 py-1 rounded-lg bg-white border border-[#D5CFC2] hover:bg-[#EFECE5] text-[11px] font-bold text-[#252320]">🔗詳細・URL</button>
+          <button type="button" data-copy-tpl="${ev.id}" class="px-2 py-1 rounded-lg bg-[#FBF6EC] border border-[#E6D5B8] hover:bg-[#f5ebd6] text-[13px] font-bold text-[#946623]" title="Googleドキュメント用議事録テンプレートをコピー">📋テンプレ</button>
+          <button type="button" data-open-modal="${ev.id}" class="px-2.5 py-1 rounded-lg bg-white border border-[#D5CFC2] hover:bg-[#EFECE5] text-[13px] font-bold text-[#252320]">🔗詳細・URL</button>
         </div>
       </div>
     `;
   } else {
     footerRow = `
       <div class="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-[#D5E7DF]">
-        <label class="flex items-center gap-1.5 text-[11px] text-[#252320] cursor-pointer font-medium">
+        ${ev.attendance.length > 0 ? buildReadStatusHtml(ev) : `<label class="flex items-center gap-1.5 text-[13px] text-[#252320] cursor-pointer font-medium">
           <input type="checkbox" class="quick-follow-check accent-[#B85635]" data-ev-id="${ev.id}" ${ev.followup ? "checked" : ""}>
           <span>欠席フォロー済</span>
-        </label>
+        </label>`}
         <div class="flex items-center gap-1">
-          <button type="button" data-copy-tpl="${ev.id}" class="px-2 py-1 rounded-lg bg-white border border-[#D5CFC2] hover:bg-[#FBF6EC] text-[11px] font-bold text-[#946623]" title="Googleドキュメント用議事録テンプレートをコピー">📋テンプレ</button>
-          <button type="button" data-open-modal="${ev.id}" class="px-2.5 py-1 rounded-lg bg-white border border-[#B8D4C9] hover:bg-[#E5F0EC] text-[11px] font-bold text-[#265347]">🔗URL編集</button>
+          <button type="button" data-copy-tpl="${ev.id}" class="px-2 py-1 rounded-lg bg-white border border-[#D5CFC2] hover:bg-[#FBF6EC] text-[13px] font-bold text-[#946623]" title="Googleドキュメント用議事録テンプレートをコピー">📋テンプレ</button>
+          <button type="button" data-open-modal="${ev.id}" class="px-2.5 py-1 rounded-lg bg-white border border-[#B8D4C9] hover:bg-[#E5F0EC] text-[13px] font-bold text-[#265347]">🔗URL編集</button>
         </div>
       </div>
     `;
@@ -1896,8 +2055,8 @@ function buildEventCardHtml(ev) {
     <div class="p-3.5 rounded-xl border ${accentBar} ${ev.done ? "bg-[#F2F8F5] border-[#B8D4C9]" : "bg-[#FAF9F5] border-[#E2DDD2]"} space-y-2 transition">
       <div class="flex flex-wrap items-center justify-between gap-1.5">
         <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${typeStyle}">${escapeHtml(ev.type)}</span>
-          <span class="text-[10px] px-2 py-0.5 rounded-md bg-white border border-[#E2DDD2] font-semibold text-[#265347]">${escapeHtml(ev.jointMode)}</span>
+          <span class="text-[13px] font-bold px-2 py-0.5 rounded-md ${typeStyle}">${escapeHtml(ev.type)}</span>
+          <span class="text-[12px] px-2 py-0.5 rounded-md bg-white border border-[#E2DDD2] font-semibold text-[#265347]">${escapeHtml(ev.jointMode)}</span>
         </div>
         ${statusChip}
       </div>
@@ -1905,13 +2064,13 @@ function buildEventCardHtml(ev) {
       <label class="flex items-start gap-2.5 cursor-pointer pt-0.5">
         <input type="checkbox" class="quick-done-check mt-0.5 accent-[#265347] w-4 h-4 shrink-0" data-ev-id="${ev.id}" ${ev.done ? "checked" : ""} title="実施済チェック">
         <div class="min-w-0 flex-1">
-          <div class="text-xs font-bold text-[#252320] leading-snug">${escapeHtml(ev.title)}</div>
-          ${ev.assignee ? `<div class="text-[11px] text-[#265347] font-semibold mt-0.5">担当：${escapeHtml(ev.assignee)}</div>` : ""}
+          <div class="text-sm font-bold text-[#252320] leading-snug">${escapeHtml(ev.title)}</div>
+          ${ev.assignee ? `<div class="text-[13px] text-[#265347] font-semibold mt-0.5">担当：${escapeHtml(ev.assignee)}</div>` : ""}
         </div>
       </label>
 
-      ${ev.desc ? `<p class="text-[11px] text-[#4A453E] leading-relaxed pl-6">${escapeHtml(ev.desc)}</p>` : ""}
-      ${ev.memo ? `<p class="text-[11px] text-[#265347] bg-white px-2.5 py-1.5 rounded-lg border border-[#E2DDD2] ml-6">📝 ${escapeHtml(ev.memo)}</p>` : ""}
+      ${ev.desc ? `<p class="text-[13px] text-[#4A453E] leading-relaxed pl-6">${escapeHtml(ev.desc)}</p>` : ""}
+      ${ev.memo ? `<p class="text-[13px] text-[#265347] bg-white px-2.5 py-1.5 rounded-lg border border-[#E2DDD2] ml-6">📝 ${escapeHtml(ev.memo)}</p>` : ""}
       <div class="pl-6">${linksHtml}</div>
       ${footerRow}
     </div>
@@ -1965,34 +2124,34 @@ function renderLedgerAndPrintTable(events, matchesFilter) {
 
       const dateHtml = ev.done
         ? `<span class="num-font font-bold text-[#265347]">✅ ${escapeHtml(ev.actualDate || "実施済")}</span>`
-        : `<input type="date" class="quick-plan-date num-font text-[11px] px-2 py-1 rounded-lg border border-[#D5CFC2] bg-white" data-ev-id="${ev.id}" value="${escapeHtml(ev.planDate)}">`;
+        : `<input type="date" class="quick-plan-date num-font text-[13px] px-2 py-1 rounded-lg border border-[#D5CFC2] bg-white" data-ev-id="${ev.id}" value="${escapeHtml(ev.planDate)}">`;
 
       const linksBtns = ev.links.map(lk =>
-        `<a href="${escapeHtml(normalizeSafeUrl(lk.url))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#265347] text-white text-[11px] font-bold hover:opacity-90 mr-1 mb-1">📄${escapeHtml(lk.label || lk.docType)}↗</a>`
+        `<a href="${escapeHtml(normalizeSafeUrl(lk.url))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#265347] text-white text-[13px] font-bold hover:opacity-90 mr-1 mb-1">📄${escapeHtml(lk.label || lk.docType)}↗</a>`
       ).join("");
 
       tr.innerHTML = `
         <td class="py-3 px-3 text-center">
-          <input type="checkbox" class="quick-done-check accent-[#265347] w-4 h-4 cursor-pointer" data-ev-id="${ev.id}" ${ev.done ? "checked" : ""}>
+          <label class="tap-target"><input type="checkbox" class="quick-done-check accent-[#265347]" data-ev-id="${ev.id}" ${ev.done ? "checked" : ""} aria-label="${escapeHtml(ev.title)} 実施済"></label>
         </td>
         <td class="num-font py-3 px-3 font-bold text-[#252320] whitespace-nowrap">${displayYear}/${fm.label}</td>
         <td class="py-3 px-3 whitespace-nowrap">
           <span class="font-bold text-[#265347]">${escapeHtml(ev.type)}</span>
-          <div class="text-[10px] text-[#696259]">${escapeHtml(ev.jointMode)}</div>
+          <div class="text-[12px] text-[#696259]">${escapeHtml(ev.jointMode)}</div>
         </td>
         <td class="py-3 px-3">
           <div class="font-bold text-[#252320]">${escapeHtml(ev.title)}</div>
-          ${ev.assignee ? `<div class="text-[11px] text-[#696259]">担当：${escapeHtml(ev.assignee)}</div>` : ""}
+          ${ev.assignee ? `<div class="text-[13px] text-[#696259]">担当：${escapeHtml(ev.assignee)}</div>` : ""}
         </td>
         <td class="py-3 px-3 whitespace-nowrap">${dateHtml}</td>
         <td class="py-3 px-3 text-center">
-          <input type="checkbox" class="quick-follow-check accent-[#B85635] w-4 h-4 cursor-pointer" data-ev-id="${ev.id}" ${ev.followup ? "checked" : ""}>
+          ${ev.attendance.length > 0 ? buildReadStatusHtml(ev) : `<label class="tap-target"><input type="checkbox" class="quick-follow-check accent-[#B85635]" data-ev-id="${ev.id}" ${ev.followup ? "checked" : ""} aria-label="${escapeHtml(ev.title)} 欠席フォロー済"></label>`}
         </td>
         <td class="py-3 px-3">
           <div class="flex flex-wrap items-center gap-1">
             ${linksBtns}
-            <button type="button" data-copy-tpl="${ev.id}" class="px-2 py-1 rounded-lg bg-[#FBF6EC] border border-[#E6D5B8] text-[#946623] font-bold text-[11px]">📋テンプレ</button>
-            <button type="button" data-open-modal="${ev.id}" class="px-2 py-1 rounded-lg bg-white border border-[#D5CFC2] text-[#252320] font-bold text-[11px]">🔗編集</button>
+            <button type="button" data-copy-tpl="${ev.id}" class="px-2 py-1 rounded-lg bg-[#FBF6EC] border border-[#E6D5B8] text-[#946623] font-bold text-[13px]">📋テンプレ</button>
+            <button type="button" data-open-modal="${ev.id}" class="px-2 py-1 rounded-lg bg-white border border-[#D5CFC2] text-[#252320] font-bold text-[13px]">🔗編集</button>
           </div>
         </td>
       `;
@@ -2008,7 +2167,8 @@ function renderLedgerAndPrintTable(events, matchesFilter) {
 // ==================== ポータル全体描画 ====================
 function renderPortalAll() {
   const events = getMergedEventsForYear();
-  renderNextActionDeck(events);
+  ensureOpenMonths();
+  renderTodoList(events);
   renderMonthJumpRibbon(events);
   renderQuotaTrackerAndStats(events);
 
@@ -2047,7 +2207,12 @@ function renderPortalAll() {
 
     const card = document.createElement("div");
     card.id = "month-card-" + fm.month;
-    card.className = "card-elevate bg-white rounded-2xl border " + (allMonthDone ? "border-[#265347]" : "border-[#E2DDD2]") + " shadow-sm flex flex-col overflow-hidden";
+    card.className = "month-card card-elevate bg-white rounded-2xl border " + (allMonthDone ? "border-[#265347]" : "border-[#E2DDD2]") + " shadow-sm flex flex-col overflow-hidden";
+
+    const isFiltering = currentPortalView !== "months" || currentCalFilter !== "all" || q !== "";
+    const isOpen = isFiltering || openMonths.has(fm.month);
+    const overdueCount = monthEvents.filter(e => getEventStatus(e) === "overdue").length;
+    const doneCount = monthEvents.filter(e => e.done).length;
 
     const bodyHtml = visibleEvents.length > 0
       ? visibleEvents.map(buildEventCardHtml).join("")
@@ -2055,16 +2220,20 @@ function renderPortalAll() {
 
     card.innerHTML = `
       <div class="${allMonthDone ? "bg-[#E5F0EC]" : "bg-[#EFECE5]"} px-4 py-2.5 border-b border-[#E2DDD2] flex items-center justify-between gap-2">
-        <div>
+        <button type="button" data-toggle-month="${fm.month}" aria-expanded="${isOpen}" ${isFiltering ? "disabled" : ""} class="md:hidden flex-1 min-w-0 text-left">
+          <span class="num-font text-sm font-extrabold text-[#252320]">${isFiltering ? "" : isOpen ? "▼ " : "▶ "}${fm.label}</span>
+          <span class="text-xs ml-1.5 ${overdueCount > 0 ? "font-bold text-[#B85635]" : "text-[#4A453E]"}">${overdueCount > 0 ? "超過 " + overdueCount + "件" : doneCount + "/" + monthEvents.length + " 実施済"}</span>
+        </button>
+        <div class="hidden md:block">
           <span class="num-font text-sm font-extrabold text-[#252320]">${displayYear}年 ${fm.label}</span>
-          <span class="text-[11px] text-[#4A453E] ml-1.5">${fm.note}</span>
+          <span class="text-[13px] text-[#4A453E] ml-1.5">${fm.note}</span>
         </div>
         <div class="flex items-center gap-1.5">
-          ${allMonthDone ? '<span class="text-[11px] font-bold text-[#265347]">✓ 月次完了</span>' : ""}
-          <button type="button" data-add-in-month="${fm.month}" class="px-2 py-0.5 rounded-lg bg-white border border-[#D5CFC2] hover:bg-[#FAF9F5] text-[11px] font-bold text-[#265347]" title="${fm.label}に予定を追加">＋追加</button>
+          ${allMonthDone ? '<span class="text-[13px] font-bold text-[#265347]">✓ 月次完了</span>' : ""}
+          <button type="button" data-add-in-month="${fm.month}" class="px-2 py-0.5 rounded-lg bg-white border border-[#D5CFC2] hover:bg-[#FAF9F5] text-[13px] font-bold text-[#265347]" title="${fm.label}に予定を追加">＋追加</button>
         </div>
       </div>
-      <div class="p-3.5 space-y-3 flex-1">
+      <div class="${isOpen ? "" : "sp-collapsed "}p-3.5 space-y-3 flex-1">
         ${bodyHtml}
       </div>
     `;
@@ -2085,7 +2254,7 @@ function bindDynamicPortalActions(events) {
       const id = e.target.getAttribute("data-ev-id");
       const checked = e.target.checked;
       const evObj = events.find(x => x.id === id);
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = localTodayIso();
       const nextActual = checked ? (evObj && (evObj.actualDate || evObj.planDate) ? (evObj.actualDate || evObj.planDate) : todayIso) : (evObj ? evObj.actualDate : "");
       patchEventState(id, { done: checked, actualDate: nextActual }, checked ? "✅ 実施済として記録しました（議事録URLも登録できます）" : "未実施に戻しました");
     });
@@ -2116,6 +2285,23 @@ function bindDynamicPortalActions(events) {
     });
   });
 
+  document.querySelectorAll("[data-copy-confirm]").forEach(btn => {
+    btn.addEventListener("click", () => copyConfirmRequest(events.find(x => x.id === btn.getAttribute("data-copy-confirm"))));
+  });
+  document.querySelectorAll("[data-print-confirm]").forEach(btn => {
+    btn.addEventListener("click", () => printConfirmSheet(events.find(x => x.id === btn.getAttribute("data-print-confirm"))));
+  });
+
+  document.querySelectorAll("[data-toggle-month]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const month = parseInt(btn.getAttribute("data-toggle-month"), 10);
+      if (!openMonths.delete(month)) openMonths.add(month);
+      renderPortalAll();
+      const again = document.querySelector(`[data-toggle-month="${month}"]`);
+      if (again) again.focus({ preventScroll: true });
+    });
+  });
+
   document.querySelectorAll("[data-add-in-month]").forEach(btn => {
     btn.addEventListener("click", () => {
       openNewCustomEventModal({ defaultMonth: parseInt(btn.getAttribute("data-add-in-month"), 10) });
@@ -2132,6 +2318,241 @@ function bindDynamicPortalActions(events) {
         title: qObj ? qObj.name : ""
       });
     });
+  });
+}
+
+// ==================== 出欠・欠席者の閲覧確認 ====================
+// attendance: [{ name, status: "present"|"absent", confirmedAt: "YYYY-MM-DD[ HH:MM[:SS]]", method: "form"|"manual" }]
+function pendingReaders(attendance) {
+  return attendance.filter(a => a.status === "absent" && !a.confirmedAt);
+}
+
+function getConfirmSettings() {
+  const v = loadStorage(STORAGE_KEYS.confirmSettings, {}) || {};
+  return { staff: Array.isArray(v.staff) ? v.staff : [], formUrl: v.formUrl || "" };
+}
+
+// 会議名を後から直しても照合できるよう、年度とIDを会議名に付ける
+function confirmKey(ev) {
+  return "［" + currentFiscalYear + "/" + ev.id + "］";
+}
+
+function normalizeName(name) {
+  return String(name || "").normalize("NFKC").replace(/\s+/g, "");
+}
+
+function buildReadStatusHtml(ev) {
+  const absent = ev.attendance.filter(a => a.status === "absent");
+  const pending = pendingReaders(ev.attendance).length;
+  const label = absent.length === 0
+    ? "✓ 欠席者なし"
+    : pending === 0 ? "✓ 閲覧確認 " + absent.length + "名完了" : "閲覧確認 " + (absent.length - pending) + "/" + absent.length + "名";
+  return `<div class="flex flex-wrap items-center gap-1">
+      <span class="text-[13px] font-bold ${pending > 0 ? "text-[#B85635]" : "text-[#265347]"}">${label}</span>
+      ${pending > 0 ? `<button type="button" data-copy-confirm="${ev.id}" class="px-2.5 rounded-lg bg-[#B85635] text-white text-[13px] font-bold">📨 確認依頼をコピー</button>` : ""}
+      <button type="button" data-print-confirm="${ev.id}" class="px-2.5 rounded-lg bg-white border border-[#D5CFC2] text-[13px] font-bold text-[#252320]">🖨️ 確認記録</button>
+    </div>`;
+}
+
+async function copyConfirmRequest(ev) {
+  const { formUrl } = getConfirmSettings();
+  if (!formUrl) {
+    showToast("先に閲覧確認フォームのURLを登録してください", "accent");
+    openConfirmSettings();
+    return;
+  }
+  if (ev.links.length === 0) {
+    showToast("先に議事録のURLを登録してください", "accent");
+    openEventModal(ev.id);
+    return;
+  }
+  const url = formUrl.replace("KAIGI", encodeURIComponent(ev.title + confirmKey(ev)));
+  const text = "【会議録の確認のお願い】\n" +
+    pendingReaders(ev.attendance).map(a => a.name + "さん").join("、") + "\n\n" +
+    ev.title + (ev.actualDate ? "（" + ev.actualDate.replace(/-/g, "/") + " 実施）" : "") + "\n\n" +
+    "1. 会議録を読む\n" + ev.links.map(l => l.label + "：" + l.url).join("\n") + "\n\n" +
+    "2. 読み終えたら、こちらから確認を送信\n" + url;
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast("📨 確認依頼をコピーしました。チャットに貼り付けて送ってください");
+  } catch (e) {
+    window.prompt("以下をコピーしてチャットに貼り付けてください：", text);
+  }
+}
+
+// スプレッドシートの日時（2026/12/22 9:05:03 など）を YYYY-MM-DD HH:MM:SS にそろえる
+function parseSheetTimestamp(cell) {
+  const m = String(cell).trim().match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) return "";
+  const p = v => String(v).padStart(2, "0");
+  return `${m[1]}-${p(m[2])}-${p(m[3])} ${p(m[4])}:${m[5]}:${m[6] || "00"}`;
+}
+
+function importConfirmResponses(text) {
+  const all = loadStorage(STORAGE_KEYS.calendar, {});
+  const result = { added: 0, already: 0, notAbsent: [], unreadable: 0 };
+  text.split(/\r?\n/).filter(line => line.trim()).forEach((line, idx) => {
+    const cells = line.split("\t").map(c => c.trim());
+    const at = cells.map(parseSheetTimestamp).find(Boolean);
+    const key = line.match(/［(\d{4})\/([^］]+)］/);
+    if (!at || !key) {
+      if (idx > 0 || at) result.unreadable++; // 1行目の見出しは数えない
+      return;
+    }
+    const st = (all[key[1]] || {})[key[2]];
+    const list = st && Array.isArray(st.attendance) ? st.attendance : [];
+    const names = cells.map(normalizeName);
+    const person = list.find(a => a.status === "absent" && names.includes(normalizeName(a.name)));
+    if (!person) {
+      result.notAbsent.push(idx + 1);
+    } else if (person.method === "form" && person.confirmedAt && person.confirmedAt <= at) {
+      result.already++; // 最初の回答を残す
+    } else {
+      person.confirmedAt = at;
+      person.method = "form";
+      result.added++;
+    }
+  });
+  if (result.added > 0) saveStorage(STORAGE_KEYS.calendar, all);
+  return result;
+}
+
+function printConfirmSheet(ev) {
+  const fmt = v => escapeHtml(String(v || "").replace(/-/g, "/"));
+  const present = ev.attendance.filter(a => a.status === "present");
+  const absent = ev.attendance.filter(a => a.status === "absent");
+  const cell = "border border-black py-1.5 px-2";
+  document.getElementById("print-confirm-sheet").innerHTML = `
+    <div style="font-size:12px;font-weight:700">${ev.jointMode === "訪問看護のみ" ? "訪問看護ステーションきなり" : ev.jointMode === "居宅介護支援のみ" ? "居宅介護支援事業所きなり" : "訪問看護ステーションきなり ／ 居宅介護支援事業所きなり（合同開催）"}</div>
+    <h2 style="font-size:18px;font-weight:700">出欠・会議録 閲覧確認記録</h2>
+    <table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:12px">
+      <tr><th class="${cell}" style="width:22%;text-align:left">名称</th><td class="${cell}">${escapeHtml(ev.title)}</td></tr>
+      <tr><th class="${cell}" style="text-align:left">実施日</th><td class="${cell}">${fmt(ev.actualDate) || "未記入"}</td></tr>
+      <tr><th class="${cell}" style="text-align:left">対象区分</th><td class="${cell}">${escapeHtml(ev.jointMode)}</td></tr>
+      <tr><th class="${cell}" style="text-align:left">出席者（${present.length}名）</th><td class="${cell}">${present.map(a => escapeHtml(a.name)).join("、") || "ー"}</td></tr>
+      <tr><th class="${cell}" style="text-align:left">会議録・資料</th><td class="${cell}" style="word-break:break-all">${ev.links.map(l => escapeHtml(l.label) + "<br>" + escapeHtml(l.url)).join("<br>") || "未登録"}</td></tr>
+    </table>
+    <h3 style="font-size:14px;font-weight:700;margin-top:16px">欠席者の閲覧確認（${absent.length}名）</h3>
+    <table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:12px">
+      <tr><th class="${cell}">氏名</th><th class="${cell}">確認日時</th><th class="${cell}">確認方法</th></tr>
+      ${absent.map(a => `<tr><td class="${cell}">${escapeHtml(a.name)}</td><td class="${cell}">${fmt(a.confirmedAt) || "未確認"}</td><td class="${cell}">${!a.confirmedAt ? "ー" : a.method === "form" ? "Googleフォームで本人が回答" : "管理者が確認して入力"}</td></tr>`).join("") || `<tr><td class="${cell}" colspan="3">欠席者なし</td></tr>`}
+    </table>
+    <p style="font-size:11px;margin-top:10px">出力日：${new Date().toLocaleDateString("ja-JP")}　／　「Googleフォームで本人が回答」の原本は、フォームの回答および回答スプレッドシートです。</p>`;
+  document.body.classList.add("printing-confirm");
+  window.addEventListener("afterprint", () => document.body.classList.remove("printing-confirm"), { once: true });
+  window.print();
+}
+
+// ---- 編集画面の出欠欄 ----
+function renderModalAttendance(attendance) {
+  const list = document.getElementById("modal-attendance-list");
+  // 名簿から外れた退職者も、記録がある会議には残す
+  const names = getConfirmSettings().staff.slice();
+  attendance.forEach(a => { if (!names.includes(a.name)) names.push(a.name); });
+  document.getElementById("btn-all-present").classList.toggle("hidden", names.length === 0);
+  if (names.length === 0) {
+    list.innerHTML = `<p class="text-[#696259]">トップ画面の「👥 職員名簿・閲覧確認」で名簿を登録すると、ここで出欠を選べます。</p>`;
+    syncModalFollowup();
+    return;
+  }
+  list.innerHTML = names.map(name => {
+    const a = attendance.find(x => x.name === name) || { status: "", confirmedAt: "", method: "" };
+    const byForm = a.method === "form" && a.confirmedAt;
+    return `
+      <div class="attendance-row flex flex-wrap items-center gap-2" data-name="${escapeHtml(name)}" data-form-at="${byForm ? escapeHtml(a.confirmedAt) : ""}">
+        <span class="font-bold text-[#252320] w-28 break-words">${escapeHtml(name)}</span>
+        <select class="att-status px-2 rounded-lg border border-[#D5CFC2] bg-white" aria-label="${escapeHtml(name)}の出欠">
+          <option value="">未入力</option>
+          <option value="present" ${a.status === "present" ? "selected" : ""}>出席</option>
+          <option value="absent" ${a.status === "absent" ? "selected" : ""}>欠席</option>
+        </select>
+        <span class="att-confirm flex items-center gap-1.5 ${a.status === "absent" ? "" : "hidden"}">
+          ${byForm
+            ? `<span class="font-bold text-[#265347]">✓ フォーム回答 ${escapeHtml(a.confirmedAt.slice(0, 16).replace(/-/g, "/"))}</span>`
+            : `<label class="flex items-center gap-1.5">閲覧確認日 <input type="date" class="att-date px-2 rounded-lg border border-[#D5CFC2] bg-white" value="${escapeHtml((a.confirmedAt || "").slice(0, 10))}"></label>`}
+        </span>
+      </div>`;
+  }).join("");
+  syncModalFollowup();
+}
+
+function readModalAttendance() {
+  return Array.from(document.querySelectorAll("#modal-attendance-list .attendance-row")).map(row => {
+    const status = row.querySelector(".att-status").value;
+    const formAt = row.getAttribute("data-form-at");
+    const dateInput = row.querySelector(".att-date");
+    const confirmedAt = status === "absent" ? (formAt || (dateInput ? dateInput.value : "")) : "";
+    return { name: row.getAttribute("data-name"), status, confirmedAt, method: confirmedAt ? (formAt ? "form" : "manual") : "" };
+  }).filter(a => a.status);
+}
+
+// 出欠を入れた会議では、フォロー完了は手動ではなく自動判定にする
+function syncModalFollowup() {
+  const check = document.getElementById("modal-followup-check");
+  const attendance = readModalAttendance();
+  check.disabled = attendance.length > 0;
+  if (attendance.length > 0) check.checked = pendingReaders(attendance).length === 0;
+}
+
+function openConfirmSettings() {
+  const settings = getConfirmSettings();
+  document.getElementById("staff-roster-input").value = settings.staff.join("\n");
+  document.getElementById("confirm-form-url").value = settings.formUrl;
+  document.getElementById("confirm-import-input").value = "";
+  document.getElementById("confirm-import-result").textContent = "";
+  document.getElementById("confirm-settings-modal").classList.remove("hidden");
+}
+
+function closeConfirmSettings() {
+  document.getElementById("confirm-settings-modal").classList.add("hidden");
+}
+
+function initConfirmSettings() {
+  document.getElementById("btn-open-confirm-settings").addEventListener("click", openConfirmSettings);
+  document.getElementById("btn-close-confirm-settings").addEventListener("click", closeConfirmSettings);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeConfirmSettings(); });
+
+  document.getElementById("btn-save-confirm-settings").addEventListener("click", () => {
+    const staff = [];
+    document.getElementById("staff-roster-input").value.split(/\r?\n/).map(n => n.trim()).filter(Boolean).forEach(n => {
+      if (!staff.some(x => normalizeName(x) === normalizeName(n))) staff.push(n);
+    });
+    const formUrl = normalizeSafeUrl(document.getElementById("confirm-form-url").value);
+    if (formUrl && !formUrl.includes("KAIGI")) {
+      window.alert("フォームのURLに KAIGI が見つかりません。事前入力用のリンクを作るとき、「会議名」の欄に半角で KAIGI と入れてください。");
+      return;
+    }
+    saveStorage(STORAGE_KEYS.confirmSettings, { staff, formUrl });
+    closeConfirmSettings();
+    renderPortalAll();
+    showToast("👥 職員名簿（" + staff.length + "名）とフォームURLを保存しました");
+  });
+
+  document.getElementById("btn-import-confirm").addEventListener("click", () => {
+    const text = document.getElementById("confirm-import-input").value;
+    const out = document.getElementById("confirm-import-result");
+    if (!text.trim()) {
+      out.textContent = "回答が貼り付けられていません。";
+      return;
+    }
+    const r = importConfirmResponses(text);
+    const parts = ["新しく" + r.added + "件を確認済みにしました。"];
+    if (r.already > 0) parts.push("取り込み済み：" + r.already + "件。");
+    if (r.notAbsent.length > 0) parts.push("欠席者として登録がない回答：" + r.notAbsent.join("、") + "行目。出欠と氏名の表記をご確認ください。");
+    if (r.unreadable > 0) parts.push("日時か会議名を読み取れない行：" + r.unreadable + "件。");
+    out.textContent = parts.join(" ");
+    renderPortalAll();
+  });
+
+  document.getElementById("btn-all-present").addEventListener("click", () => {
+    document.querySelectorAll("#modal-attendance-list .att-status").forEach(sel => { if (!sel.value) sel.value = "present"; });
+    syncModalFollowup();
+  });
+  document.getElementById("modal-attendance-list").addEventListener("change", e => {
+    if (e.target.classList.contains("att-status")) {
+      e.target.closest(".attendance-row").querySelector(".att-confirm").classList.toggle("hidden", e.target.value !== "absent");
+    }
+    syncModalFollowup();
   });
 }
 
@@ -2158,7 +2579,7 @@ function addModalLinkRow(docType = "議事録", label = "", url = "") {
       <input type="url" class="link-url-inp w-full px-2.5 py-1.5 rounded-lg border border-[#D5CFC2] bg-white text-xs" placeholder="https://docs.google.com/... または drive.google.com/..." value="${escapeHtml(url)}">
     </div>
     <div class="sm:col-span-1 text-right">
-      <button type="button" class="btn-remove-link-row text-xs text-[#B85635] font-bold px-2 py-1 hover:underline">削除</button>
+      <button type="button" class="whitespace-nowrap btn-remove-link-row text-xs text-[#B85635] font-bold px-2 py-1 hover:underline">削除</button>
     </div>
   `;
   row.querySelector(".btn-remove-link-row").addEventListener("click", () => row.remove());
@@ -2196,6 +2617,7 @@ function openEventModal(eventId) {
   document.getElementById("modal-done-check").checked = ev.done;
   document.getElementById("modal-actual-date").value = ev.actualDate || "";
   document.getElementById("modal-followup-check").checked = ev.followup;
+  renderModalAttendance(ev.attendance);
   document.getElementById("modal-ev-memo").value = ev.memo || "";
 
   const container = document.getElementById("modal-links-container");
@@ -2229,6 +2651,7 @@ function openNewCustomEventModal(defaults = {}) {
   document.getElementById("modal-done-check").checked = false;
   document.getElementById("modal-actual-date").value = "";
   document.getElementById("modal-followup-check").checked = false;
+  renderModalAttendance([]);
   document.getElementById("modal-ev-memo").value = "";
 
   const container = document.getElementById("modal-links-container");
@@ -2277,7 +2700,7 @@ function initModalControls() {
   document.getElementById("modal-done-check").addEventListener("change", (e) => {
     const actualInput = document.getElementById("modal-actual-date");
     if (e.target.checked && !actualInput.value) {
-      actualInput.value = document.getElementById("modal-plan-date").value || new Date().toISOString().slice(0, 10);
+      actualInput.value = document.getElementById("modal-plan-date").value || localTodayIso();
     }
   });
 
@@ -2325,7 +2748,7 @@ function initModalControls() {
     }
 
     patchEventState(id, {
-      title, month, type, quotaId, jointMode, planDate, planTime, assignee, done, actualDate, followup, links, memo
+      title, month, type, quotaId, jointMode, planDate, planTime, assignee, done, actualDate, followup, links, memo, attendance: readModalAttendance()
     }, "✓ 「" + title + "」の予定・記録を保存しました");
     closeEventModal();
   });
@@ -2484,10 +2907,10 @@ function renderAuditSection() {
             <div class="text-[#696259] mt-0.5 leading-relaxed">${doc.desc}</div>
           </div>
         </label>
-        ${docUrl ? `<a href="${escapeHtml(docUrl)}" target="_blank" rel="noopener noreferrer" class="shrink-0 px-2.5 py-1 rounded-lg bg-[#265347] text-white text-[11px] font-bold hover:opacity-90">📄 開く ↗</a>` : ""}
+        ${docUrl ? `<a href="${escapeHtml(docUrl)}" target="_blank" rel="noopener noreferrer" class="shrink-0 px-2.5 py-1 rounded-lg bg-[#265347] text-white text-[13px] font-bold hover:opacity-90">📄 開く ↗</a>` : ""}
       </div>
       <div class="pl-6 flex items-center gap-1.5">
-        <input type="url" class="base-doc-url-inp flex-1 px-2.5 py-1 rounded-lg border border-[#D5CFC2] bg-white text-[11px]" data-doc-id="${doc.id}" placeholder="GoogleドライブURLを貼り付けて自動保存..." value="${escapeHtml(docUrl)}">
+        <input type="url" class="base-doc-url-inp flex-1 px-2.5 py-1 rounded-lg border border-[#D5CFC2] bg-white text-[13px]" data-doc-id="${doc.id}" placeholder="GoogleドライブURLを貼り付けて自動保存..." value="${escapeHtml(docUrl)}">
       </div>
     `;
     baseGrid.appendChild(box);
@@ -2545,7 +2968,7 @@ function renderAuditSection() {
     tr.innerHTML = `
       <td class="py-3 px-3 cursor-pointer select-none" data-toggle-row="${area.id}" title="クリックでこの領域の7書類を一括チェック／解除">
         <div class="font-bold text-[#252320] hover:text-[#265347]">${area.name}</div>
-        <span class="inline-block mt-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EFECE5] text-[#4A453E]">${area.badge}</span>
+        <span class="inline-block mt-0.5 text-[12px] font-semibold px-2 py-0.5 rounded-full bg-[#EFECE5] text-[#4A453E]">${area.badge}</span>
       </td>
       ${cellsHtml}
       <td class="num-font py-3 px-2 text-center font-bold ${rowComplete ? "text-[#265347]" : "text-[#696259]"}">${rowDoneCount}/7</td>
@@ -2603,7 +3026,7 @@ function renderAuditSection() {
     box.innerHTML = `
       <div class="flex items-start justify-between gap-2">
         <div class="text-xs font-bold text-[#252320] leading-snug">${escapeHtml(item.title)}</div>
-        <select data-v-idx="${idx}" class="verify-status-select text-[11px] font-bold px-2.5 py-1 rounded-lg ${statusBadgeClass} focus:outline-none">
+        <select data-v-idx="${idx}" class="verify-status-select text-[13px] font-bold px-2.5 py-1 rounded-lg ${statusBadgeClass} focus:outline-none">
           <option value="要確認" ${item.status === "要確認" ? "selected" : ""}>要確認</option>
           <option value="確認中" ${item.status === "確認中" ? "selected" : ""}>確認中</option>
           <option value="確認済" ${item.status === "確認済" ? "selected" : ""}>✓ 確認済</option>
@@ -2758,7 +3181,7 @@ function renderExplorer() {
     const tr = document.createElement("tr");
     tr.className = "hover:bg-[#FAF9F5] cursor-pointer transition";
     const officeTags = item.offices.map(o =>
-      `<span class="inline-block px-2 py-0.5 rounded text-[11px] bg-[#EFECE5] text-[#4A453E] mr-1 mb-0.5">${o === "訪問看護" ? "訪看" : "居宅"}</span>`
+      `<span class="inline-block px-2 py-0.5 rounded text-[13px] bg-[#EFECE5] text-[#4A453E] mr-1 mb-0.5">${o === "訪問看護" ? "訪看" : "居宅"}</span>`
     ).join("");
     const penColor = item.penalty.includes("減算") || item.penalty.includes("義務")
       ? "text-[#B85635] bg-[#FDF5F2] border border-[#E8C5B8]"
@@ -2768,7 +3191,7 @@ function renderExplorer() {
       <td class="py-3 px-4 font-semibold text-[#252320]">${item.name}</td>
       <td class="py-3 px-4 whitespace-nowrap">${officeTags}</td>
       <td class="py-3 px-4 text-xs text-[#4A453E]">${item.freqText}</td>
-      <td class="py-3 px-4 whitespace-nowrap"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${penColor}">${item.penalty}</span></td>
+      <td class="py-3 px-4 whitespace-nowrap"><span class="text-[13px] font-semibold px-2 py-0.5 rounded-full ${penColor}">${item.penalty}</span></td>
     `;
     tr.addEventListener("click", () => showDetail(item));
     tbody.appendChild(tr);
@@ -2782,24 +3205,24 @@ function renderExplorer() {
 function showDetail(item) {
   document.getElementById("detail-title").textContent = item.name;
   document.getElementById("detail-badges").innerHTML = `
-    <span class="text-[11px] font-bold bg-[#E5F0EC] text-[#265347] px-2.5 py-0.5 rounded-full">${item.category}</span>
-    <span class="text-[11px] font-bold bg-[#FDF5F2] text-[#B85635] border border-[#E8C5B8] px-2.5 py-0.5 rounded-full">${item.penalty}</span>
+    <span class="text-[13px] font-bold bg-[#E5F0EC] text-[#265347] px-2.5 py-0.5 rounded-full">${item.category}</span>
+    <span class="text-[13px] font-bold bg-[#FDF5F2] text-[#B85635] border border-[#E8C5B8] px-2.5 py-0.5 rounded-full">${item.penalty}</span>
   `;
   document.getElementById("detail-body").innerHTML = `
     <div class="p-3 rounded-xl bg-[#FAF9F5] border border-[#E2DDD2]">
-      <dt class="text-[11px] font-bold text-[#696259]">年間最低回数・きなり基準</dt>
+      <dt class="text-[13px] font-bold text-[#696259]">年間最低回数・きなり基準</dt>
       <dd class="text-sm font-bold text-[#252320] mt-0.5">${item.freqText}</dd>
     </div>
     <div class="p-3 rounded-xl bg-[#FAF9F5] border border-[#E2DDD2]">
-      <dt class="text-[11px] font-bold text-[#696259]">新規採用時の取り扱い</dt>
+      <dt class="text-[13px] font-bold text-[#696259]">新規採用時の取り扱い</dt>
       <dd class="text-xs font-semibold text-[#252320] mt-0.5">${item.newHire}</dd>
     </div>
     <div>
-      <dt class="text-[11px] font-bold text-[#696259]">根拠法令・通知</dt>
+      <dt class="text-[13px] font-bold text-[#696259]">根拠法令・通知</dt>
       <dd class="text-xs text-[#4A453E] mt-1 leading-relaxed">${item.basis}</dd>
     </div>
     <div>
-      <dt class="text-[11px] font-bold text-[#696259]">実務上の重要ポイント・特例</dt>
+      <dt class="text-[13px] font-bold text-[#696259]">実務上の重要ポイント・特例</dt>
       <dd class="text-xs text-[#4A453E] mt-1 leading-relaxed">${item.notes}</dd>
     </div>
   `;
@@ -2934,6 +3357,7 @@ function collectFullPortalState() {
     auditBaseUrls: loadStorage(STORAGE_KEYS.auditBaseUrls, {}),
     auditMatrix: loadStorage(STORAGE_KEYS.auditMatrix, {}),
     verifyItems: loadStorage(STORAGE_KEYS.verifyItems, DEFAULT_VERIFY_ITEMS),
+    confirmSettings: getConfirmSettings(),
     addons: loadStorage(STORAGE_KEYS.addons, DEFAULT_KINARI_PRESET),
     customPreset: loadStorage(STORAGE_KEYS.customPreset, DEFAULT_KINARI_PRESET)
   };
@@ -2952,6 +3376,7 @@ function applyImportedPortalState(data) {
   if (data.auditBase && typeof data.auditBase === "object") saveStorage(STORAGE_KEYS.auditBase, data.auditBase);
   if (data.auditBaseUrls && typeof data.auditBaseUrls === "object") saveStorage(STORAGE_KEYS.auditBaseUrls, data.auditBaseUrls);
   if (data.auditMatrix && typeof data.auditMatrix === "object") saveStorage(STORAGE_KEYS.auditMatrix, data.auditMatrix);
+  if (data.confirmSettings && typeof data.confirmSettings === "object") saveStorage(STORAGE_KEYS.confirmSettings, data.confirmSettings);
   if (Array.isArray(data.verifyItems)) saveStorage(STORAGE_KEYS.verifyItems, data.verifyItems);
   if (Array.isArray(data.addons)) saveStorage(STORAGE_KEYS.addons, data.addons);
   if (Array.isArray(data.customPreset)) saveStorage(STORAGE_KEYS.customPreset, data.customPreset);
@@ -3017,7 +3442,7 @@ function initSharePrintAndBackup() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "きなり研修議事録ポータル_" + new Date().toISOString().slice(0, 10) + ".json";
+    a.download = "きなり研修議事録ポータル_" + localTodayIso() + ".json";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -3048,6 +3473,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initNav();
   initDriveFolderSettings();
   initModalControls();
+  initConfirmSettings();
   initPortal();
   initAuditSection();
   initOverviewMode();
