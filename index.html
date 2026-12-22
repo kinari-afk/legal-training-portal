@@ -3387,6 +3387,51 @@ function applyImportedPortalState(data) {
   applyAddonSelection(loadStorage(STORAGE_KEYS.addons, DEFAULT_KINARI_PRESET), false);
 }
 
+// 追加専用の取り込み。入力済みの値は変えず、空欄と未登録のURLだけを補う
+// { mode: "append", records: [{ fiscalYear, eventId, links, actualDate?, done?, attendance?, custom?: { title, type, month, quotaId } }] }
+function appendImportedRecords(records) {
+  const calendar = loadStorage(STORAGE_KEYS.calendar, {});
+  const customEvents = loadStorage(STORAGE_KEYS.customEvents, {});
+  const result = { links: 0, dates: 0, events: 0, skipped: 0 };
+  records.forEach(r => {
+    const year = String(r.fiscalYear || "");
+    const id = String(r.eventId || "");
+    const customList = Array.isArray(customEvents[year]) ? customEvents[year] : [];
+    const known = DEFAULT_ANNUAL_EVENTS.some(e => e.id === id) || customList.some(e => e.id === id);
+    if (!/^\d{4}$/.test(year) || !/^[\w-]+$/.test(id) || (!known && !r.custom)) {
+      result.skipped++;
+      return;
+    }
+    if (!known) {
+      customEvents[year] = customList.concat({
+        id, title: String(r.custom.title), type: r.custom.type, defaultMonth: r.custom.month,
+        quotaId: r.custom.quotaId || "", badge: "追加登録", defaultJoint: "訪看・居宅 合同", desc: ""
+      });
+      result.events++;
+    }
+    if (!calendar[year]) calendar[year] = {};
+    const st = calendar[year][id] = Object.assign({}, calendar[year][id]);
+    const links = Array.isArray(st.links) ? st.links.slice() : [];
+    (r.links || []).forEach(l => {
+      const url = normalizeSafeUrl(l.url);
+      if (!url || links.some(x => x.url === url)) return;
+      links.push({ docType: l.docType || "議事録", label: l.label || "議事録", url });
+      result.links++;
+    });
+    st.links = links;
+    if (r.done && !st.done) {
+      st.done = true;
+      if (r.actualDate && !st.actualDate) st.actualDate = r.actualDate;
+      result.dates++;
+    }
+    if (Array.isArray(r.attendance) && !(Array.isArray(st.attendance) && st.attendance.length)) st.attendance = r.attendance;
+  });
+  saveStorage(STORAGE_KEYS.calendar, calendar);
+  saveStorage(STORAGE_KEYS.customEvents, customEvents);
+  renderPortalAll();
+  return result;
+}
+
 function initSharePrintAndBackup() {
   // 1. チーム共有URL発行
   document.getElementById("btn-copy-share-url").addEventListener("click", async () => {
@@ -3457,6 +3502,16 @@ function initSharePrintAndBackup() {
     reader.onload = (ev) => {
       try {
         const data = JSON.parse(ev.target.result);
+        if (data && data.mode === "append" && Array.isArray(data.records)) {
+          const r = appendImportedRecords(data.records);
+          window.alert("入力済みの内容は残したまま追加しました。\n\n議事録URL：" + r.links + "件\n実施済にした項目：" + r.dates + "件\n新しく追加した会議：" + r.events + "件" + (r.skipped ? "\n取り込めなかった項目：" + r.skipped + "件" : ""));
+          e.target.value = "";
+          return;
+        }
+        if (!window.confirm("この端末に入力済みの内容を、ファイルの内容で上書きします。よろしいですか？")) {
+          e.target.value = "";
+          return;
+        }
         applyImportedPortalState(data);
         showToast("✓ JSONデータを復元しました！");
       } catch (err) {
