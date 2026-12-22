@@ -270,6 +270,9 @@ body {
             <button type="button" id="btn-copy-share-url" class="px-3 py-1.5 rounded-xl bg-[#265347] hover:bg-[#1e4238] text-white font-bold transition shadow-sm" title="予定とドライブURLを含んだ共有リンクをコピーしてスタッフへ送れます">
               🔗 チーム共有URL発行
             </button>
+            <button type="button" id="btn-open-sync" class="px-2.5 py-1.5 rounded-xl border border-[#265347] bg-white hover:bg-[#EFECE5] text-[#265347] font-bold transition" title="記録をGoogleスプレッドシートに保存し、どの端末でも同じ内容にします">
+              ☁️ 共有保存を設定
+            </button>
             <button type="button" id="btn-print-report" class="px-2.5 py-1.5 rounded-xl border border-[#D5CFC2] bg-white hover:bg-[#EFECE5] text-[#252320] font-semibold transition" title="運営指導提出用の年間計画・実施実績表（A4）を印刷・PDF出力します">
               🖨️ A4計画表印刷
             </button>
@@ -1189,7 +1192,58 @@ body {
         <button type="button" id="btn-import-confirm" class="w-full rounded-xl border border-[#265347] text-[#265347] text-sm font-bold">回答を取り込む</button>
         <p id="confirm-import-result" class="font-semibold text-[#252320]" role="status"></p>
       </div>
-      <p class="text-[#696259]">氏名はこの端末に保存され、チーム共有URLとJSON保存にも含まれます。共有URLは職員以外に送らないでください。</p>
+      <p class="text-[#696259]">氏名はこの端末と共有保存先のスプレッドシートに保存され、チーム共有URLとJSON保存にも含まれます。共有URLは職員以外に送らないでください。</p>
+    </div>
+  </div>
+
+  <!-- 共有保存（Googleスプレッドシート）設定モーダル -->
+  <div id="sync-modal" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title" class="fixed inset-0 z-50 hidden bg-black/50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-[#E2DDD2] shadow-2xl p-5 sm:p-6 space-y-5 text-sm">
+      <div class="flex items-start justify-between gap-3 border-b border-[#EFECE5] pb-3">
+        <div>
+          <h3 id="sync-modal-title" class="text-lg font-bold text-[#252320]">共有保存（Googleスプレッドシート）</h3>
+          <p class="text-xs text-[#696259]">記録をスプレッドシートに自動で保存し、どの端末でも同じ内容にします。</p>
+        </div>
+        <button type="button" id="btn-close-sync" class="shrink-0 px-3 rounded-xl bg-[#EFECE5] font-bold text-[#4A453E]" aria-label="閉じる">✕</button>
+      </div>
+
+      <div id="sync-setup" class="space-y-4">
+        <p class="p-3 rounded-xl bg-[#FBF6EC] border border-[#E6D5B8] text-[#252320]">最初の1回だけ、<strong>記録が入っているパソコン</strong>で設定します。ほかの端末は、設定後に出るリンクを開くだけです。</p>
+        <ol class="list-decimal pl-5 space-y-3 text-[#252320]">
+          <li>保存先の<a href="https://sheets.new" target="_blank" rel="noopener noreferrer" class="font-bold text-[#265347] underline">スプレッドシート</a>を開き、上のメニューの「拡張機能」→「Apps Script」を押します。</li>
+          <li class="space-y-2">
+            <div>下のボタンでコードをコピーします。Apps Scriptに最初からある文字を全部消して貼り付け、💾（保存）を押します。</div>
+            <button type="button" id="btn-sync-copy-code" class="w-full rounded-xl bg-[#265347] text-white font-bold">📋 コードをコピー</button>
+            <textarea id="sync-code-box" rows="5" readonly class="hidden w-full px-3 py-2 rounded-xl border border-[#D5CFC2] bg-[#FAF9F5] text-xs" aria-label="貼り付けるコード"></textarea>
+          </li>
+          <li>右上の「デプロイ」→「新しいデプロイ」を押し、歯車から「ウェブアプリ」を選びます。
+            <ul class="list-disc pl-5 mt-1">
+              <li>次のユーザーとして実行：<strong>自分</strong></li>
+              <li>アクセスできるユーザー：<strong>全員</strong></li>
+            </ul>
+          </li>
+          <li>「デプロイ」→「アクセスを承認」と進みます。「Googleはこのアプリを確認していません」と出たら、「詳細」→「（プロジェクト名）に移動」→「許可」を押します。</li>
+          <li class="space-y-2">
+            <label for="sync-url-input" class="block">最後に出る「ウェブアプリ」のURLをコピーして、ここに貼ります。</label>
+            <input type="url" id="sync-url-input" placeholder="https://script.google.com/macros/s/…/exec" class="w-full px-3 py-2 rounded-xl border border-[#D5CFC2] bg-[#FAF9F5]">
+            <button type="button" id="btn-sync-connect" class="w-full rounded-xl bg-[#265347] text-white font-bold disabled:opacity-50">つなぐ</button>
+          </li>
+        </ol>
+        <p class="text-xs text-[#696259]">「全員」にしても、記録を読み書きできるのは合言葉を知っている人だけです。合言葉は、コードと職員用リンクに自動で入ります。</p>
+      </div>
+
+      <div id="sync-connected" class="hidden space-y-3">
+        <p id="sync-status-text" class="p-3 rounded-xl bg-[#E5F0EC] font-bold text-[#265347]" role="status"></p>
+        <button type="button" id="btn-sync-copy-link" class="w-full rounded-xl bg-[#265347] text-white font-bold">🔗 職員用リンクをコピー</button>
+        <p class="text-xs text-[#696259]">このリンクを開いた端末は、同じ記録を見て書き込めます。職員以外には送らないでください。</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button type="button" id="btn-sync-now" class="rounded-xl border border-[#D5CFC2] font-bold text-[#252320]">🔄 今すぐ最新にする</button>
+          <a id="sync-sheet-link" href="#" target="_blank" rel="noopener noreferrer" class="tap-btn justify-center rounded-xl border border-[#D5CFC2] font-bold text-[#252320]">📄 スプレッドシートを開く</a>
+        </div>
+        <p class="text-xs text-[#696259]">スプレッドシートは見るだけにして、入力はポータルから行ってください。変更前の内容は「履歴」シートに残ります。</p>
+        <button type="button" id="btn-sync-disconnect" class="w-full rounded-xl text-[#B85635] font-bold">この端末の共有保存をやめる</button>
+      </div>
+      <p id="sync-connect-result" class="font-bold text-[#B85635]" role="status"></p>
     </div>
   </div>
 
@@ -1203,6 +1257,138 @@ body {
     </div>
   </footer>
 </div>
+
+<!-- 共有保存用のApps Scriptコード。画面の「コードをコピー」で合言葉を入れて渡す -->
+<script type="text/plain" id="gas-source">
+/**
+ * きなり 研修ポータル：記録をこのスプレッドシートに保存するプログラム
+ * 「合言葉」はポータルが自動で作ったものです。人に教えないでください。
+ * @OnlyCurrentDoc
+ */
+var ACCESS_KEY = '__ACCESS_KEY__';
+var SHEET_NAME = '記録';
+var LOG_NAME = '履歴';
+var HEAD = ['年度', '開催日', '種別', '名称', '状況', '出席者', '欠席者（確認日）', '議事録URL', 'メモ', '更新日時', 'キー（変更禁止）', '番号（変更禁止）', 'データ（変更禁止）'];
+var LOG_HEAD = ['日時', '操作', '名称', 'キー', '変更前のデータ'];
+
+function doGet() {
+  return reply_({ ok: true, app: 'kinari-portal' });
+}
+
+function doPost(e) {
+  var req;
+  try {
+    req = JSON.parse(e.postData.contents);
+  } catch (err) {
+    return reply_({ ok: false, error: 'bad_request' });
+  }
+  if (!req || req.key !== ACCESS_KEY) return reply_({ ok: false, error: 'key' });
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return reply_({ ok: false, error: 'busy' });
+  try {
+    return reply_(sync_(req));
+  } catch (err) {
+    return reply_({ ok: false, error: 'server', message: String((err && err.message) || err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function reply_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function sheet_(book, name, head) {
+  var sh = book.getSheetByName(name);
+  if (!sh) {
+    sh = book.insertSheet(name);
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+// 「=」などで始まる文字が数式として動かないようにする
+function plain_(v) {
+  var t = String(v === null || v === undefined ? '' : v).slice(0, 5000);
+  return /^[=+\-@']/.test(t) ? "'" + t : t;
+}
+
+function sync_(req) {
+  var props = PropertiesService.getScriptProperties();
+  var rev = Number(props.getProperty('rev') || 0);
+  var changes = req.changes || [];
+  if (!changes.length && req.since && Number(req.since) === rev) return { ok: true, rev: rev, unchanged: true };
+
+  var book = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = sheet_(book, SHEET_NAME, HEAD);
+  var last = sh.getLastRow();
+  var values = last > 1 ? sh.getRange(2, 1, last - 1, HEAD.length).getValues() : [];
+  var found = {};
+  values.forEach(function (r, i) {
+    var key = String(r[10] || '');
+    if (!key) return;
+    var data;
+    try {
+      data = JSON.parse(r[12]);
+    } catch (err) {
+      throw new Error('「記録」シートの' + (i + 2) + '行目が書き換えられています。スプレッドシートの変更履歴から戻してください。');
+    }
+    found[key] = { row: i + 2, rev: Number(r[11]) || 0, value: JSON.stringify(data.v), title: r[3], raw: r[12] };
+    if (found[key].rev > rev) rev = found[key].rev;
+  });
+
+  var now = new Date();
+  var accepted = [], conflicts = [], added = [], removed = [], log = [];
+  changes.forEach(function (c) {
+    var key = String(c.path);
+    var cur = found[key];
+    var next = c.value === null || c.value === undefined ? null : String(c.value);
+    if ((cur ? cur.value : null) === next) {
+      accepted.push(key);
+      return;
+    }
+    if ((cur ? cur.rev : 0) !== Number(c.base || 0) && !(next === null && !cur)) {
+      conflicts.push(key);
+      return;
+    }
+    if (next === null) {
+      log.push([now, '削除', plain_(cur.title), key, cur.raw]);
+      removed.push(cur.row);
+      delete found[key];
+    } else {
+      var raw = JSON.stringify({ v: JSON.parse(next) });
+      if (raw.length > 49000) throw new Error('1件の記録が長すぎます：' + key);
+      rev++;
+      var view = c.view || [];
+      var row = [];
+      for (var i = 0; i < 9; i++) row.push(plain_(view[i]));
+      row = row.concat([now, key, rev, raw]);
+      if (cur) {
+        log.push([now, '変更', plain_(cur.title), key, cur.raw]);
+        sh.getRange(cur.row, 1, 1, HEAD.length).setValues([row]);
+      } else {
+        added.push(row);
+      }
+      found[key] = { row: cur ? cur.row : 0, rev: rev, value: JSON.stringify(JSON.parse(next)), title: view[3], raw: raw };
+    }
+    accepted.push(key);
+  });
+  if (log.length) {
+    var lg = sheet_(book, LOG_NAME, LOG_HEAD);
+    lg.getRange(lg.getLastRow() + 1, 1, log.length, LOG_HEAD.length).setValues(log);
+  }
+  if (added.length) sh.getRange(sh.getLastRow() + 1, 1, added.length, HEAD.length).setValues(added);
+  removed.sort(function (a, b) { return b - a; }).forEach(function (r) { sh.deleteRow(r); });
+  if (removed.length) rev++;
+  SpreadsheetApp.flush();
+  props.setProperty('rev', String(rev));
+
+  var records = {};
+  Object.keys(found).forEach(function (k) { records[k] = [found[k].rev, found[k].value]; });
+  return { ok: true, rev: rev, records: records, accepted: accepted, conflicts: conflicts, sheetUrl: book.getUrl() };
+}
+</script>
 
 <script>
 // ==================== ローカルストレージ管理キー（既存データ完全互換） ====================
@@ -1253,6 +1439,7 @@ function loadStorage(key, fallback) {
 function saveStorage(key, value) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    if (Object.keys(SYNC_DEPTH).some(name => STORAGE_KEYS[name] === key)) scheduleSync(800);
     const badge = document.getElementById("storage-status-badge");
     if (badge) {
       badge.textContent = "✓ 保存済 " + new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
@@ -2871,7 +3058,7 @@ function initPortal() {
   document.getElementById("btn-add-custom-event").addEventListener("click", () => openNewCustomEventModal());
 
   document.getElementById("btn-reset-calendar").addEventListener("click", () => {
-    if (!window.confirm(currentFiscalYear + "年度の予定・実施チェック・登録リンクをすべて初期化しますか？")) return;
+    if (!window.confirm(currentFiscalYear + "年度の予定・実施チェック・登録リンクをすべて初期化しますか？" + sharedWarning())) return;
     const all = loadStorage(STORAGE_KEYS.calendar, {});
     all[currentFiscalYear] = {};
     saveStorage(STORAGE_KEYS.calendar, all);
@@ -3067,7 +3254,7 @@ function renderAuditSection() {
 
 function initAuditSection() {
   document.getElementById("btn-reset-audit").addEventListener("click", () => {
-    if (!window.confirm(currentFiscalYear + "年度の保存書類マトリクスのチェックを初期化しますか？")) return;
+    if (!window.confirm(currentFiscalYear + "年度の保存書類マトリクスのチェックを初期化しますか？" + sharedWarning())) return;
     const store = loadStorage(STORAGE_KEYS.auditMatrix, {});
     store[currentFiscalYear] = {};
     saveStorage(STORAGE_KEYS.auditMatrix, store);
@@ -3434,9 +3621,435 @@ function appendImportedRecords(records) {
   return result;
 }
 
+// ==================== 共有保存（Googleスプレッドシート） ====================
+// 端末内の保存は控えとして残し、変わった項目だけを1件ずつスプレッドシートへ送る。
+// base（最後に同期した時点の値と番号）と比べて、自分の変更・他の端末の変更・衝突を見分ける。
+const SYNC_CONFIG_KEY = "kinari_legal_spa_sync_v1";
+const SYNC_BASE_KEY = "kinari_legal_spa_sync_base_v1";
+const SYNC_POLL_MS = 60000;
+// 数字は、保存データを何階層まで分けて1件とするか
+const SYNC_DEPTH = {
+  calendar: 2, customEvents: 2, auditMatrix: 2, auditBase: 1, auditBaseUrls: 1,
+  driveFolders: 0, verifyItems: 0, confirmSettings: 0, addons: 0, customPreset: 0
+};
+const SYNC_LABELS = {
+  driveFolders: "格納フォルダURL", verifyItems: "確認事項", confirmSettings: "職員名簿・確認フォーム",
+  addons: "加算試算の選択", customPreset: "加算試算の標準設定"
+};
+let syncTimer = null;
+let syncRunning = false;
+let syncAgain = false;
+let syncErrorShown = false;
+let syncStatus = { tone: "idle", text: "" };
+
+function getSyncConfig() {
+  const c = loadStorage(SYNC_CONFIG_KEY, {}) || {};
+  return { url: c.url || "", key: c.key || "", pendingKey: c.pendingKey || "", sheetUrl: c.sheetUrl || "" };
+}
+function setSyncConfig(patch) {
+  window.localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(Object.assign(getSyncConfig(), patch)));
+}
+function isSyncConnected() {
+  const c = getSyncConfig();
+  return !!(c.url && c.key);
+}
+function isAppsScriptUrl(url) {
+  return /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(url);
+}
+function newAccessKey() {
+  return Array.from(window.crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function flattenSyncState() {
+  const out = {};
+  const put = (parts, value) => { out[parts.map(encodeURIComponent).join("|")] = JSON.stringify(value); };
+  Object.keys(SYNC_DEPTH).forEach(name => {
+    const root = loadStorage(STORAGE_KEYS[name], null);
+    if (root === null || typeof root !== "object") return;
+    if (SYNC_DEPTH[name] === 0) return put([name], root);
+    Object.keys(root).forEach(a => {
+      if (SYNC_DEPTH[name] === 1) return put([name, a], root[a]);
+      if (Array.isArray(root[a])) root[a].forEach(item => { if (item && item.id) put([name, a, item.id], item); });
+      else if (root[a] && typeof root[a] === "object") Object.keys(root[a]).forEach(b => put([name, a, b], root[a][b]));
+    });
+  });
+  return out;
+}
+
+function writeSyncState(flat) {
+  const roots = {};
+  Object.keys(flat).forEach(path => {
+    const [name, a, b] = path.split("|").map(decodeURIComponent);
+    if (SYNC_DEPTH[name] === undefined) return;
+    const value = JSON.parse(flat[path]);
+    if (SYNC_DEPTH[name] === 0) { roots[name] = value; return; }
+    if (!roots[name]) roots[name] = {};
+    if (SYNC_DEPTH[name] === 1) roots[name][a] = value;
+    else if (name === "customEvents") (roots[name][a] = roots[name][a] || []).push(value);
+    else (roots[name][a] = roots[name][a] || {})[b] = value;
+  });
+  Object.keys(SYNC_DEPTH).forEach(name => {
+    if (roots[name] === undefined) window.localStorage.removeItem(STORAGE_KEYS[name]);
+    else window.localStorage.setItem(STORAGE_KEYS[name], JSON.stringify(roots[name]));
+  });
+}
+
+// スプレッドシートを直接開いた人が読むための列（ポータルは読み込みに使わない）
+function describeSyncRecord(path, json) {
+  const [name, a, b] = path.split("|").map(decodeURIComponent);
+  const v = JSON.parse(json);
+  if (name === "calendar") {
+    const custom = loadStorage(STORAGE_KEYS.customEvents, {})[a];
+    const def = DEFAULT_ANNUAL_EVENTS.concat(Array.isArray(custom) ? custom : []).find(e => e.id === b) || {};
+    const att = Array.isArray(v.attendance) ? v.attendance : [];
+    return [
+      a, v.actualDate || v.planDate || "", v.type || def.type || "", v.title || def.title || b,
+      v.done ? "実施済" : v.planDate ? "予定" : "未定",
+      att.filter(x => x.status === "present").map(x => x.name).join("、"),
+      att.filter(x => x.status === "absent").map(x => x.name + "（" + (x.confirmedAt ? String(x.confirmedAt).slice(0, 10) : "未確認") + "）").join("、"),
+      (Array.isArray(v.links) ? v.links : []).map(l => l.url).filter(Boolean).join("\n"), v.memo || ""
+    ];
+  }
+  if (name === "customEvents") return [a, "", "設定", "追加した項目：" + (v.title || b)];
+  if (name === "auditMatrix") return [a, "", "設定", "保存書類チェック：" + ((AUDIT_MATRIX_AREAS.find(x => x.id === b) || {}).name || b)];
+  if (name === "auditBase" || name === "auditBaseUrls") {
+    const doc = BASE_REGULATION_DOCS.find(x => x.id === a) || {};
+    return ["", "", "設定", (name === "auditBase" ? "常備文書の整備：" : "常備文書のURL：") + (doc.title || a), "", "", "", name === "auditBaseUrls" ? v : ""];
+  }
+  return ["", "", "設定", SYNC_LABELS[name] || name];
+}
+
+function setSyncStatus(tone, text) {
+  syncStatus = { tone, text };
+  const connected = isSyncConnected();
+  const btn = document.getElementById("btn-open-sync");
+  btn.textContent = !connected ? "☁️ 共有保存を設定" : tone === "error" ? "⚠️ 未送信あり" : tone === "busy" ? "☁️ 送信中…" : "☁️ 共有保存中";
+  btn.classList.toggle("text-[#B85635]", connected && tone === "error");
+  const badge = document.getElementById("storage-status-badge");
+  if (connected && badge) badge.textContent = (tone === "error" ? "⚠ " : "☁ ") + text;
+  document.getElementById("sync-status-text").textContent = text;
+  document.getElementById("btn-copy-share-url").textContent = connected ? "🔗 職員用リンクをコピー" : "🔗 チーム共有URL発行";
+}
+
+function syncErrorText(error, message) {
+  if (error === "key") return "合言葉が合いません。コードを貼り直したときは、デプロイも更新してください。";
+  if (error === "busy") return "混み合っています。1分以内にもう一度送ります。";
+  if (error === "network") return "スプレッドシートにつながりません。入力はこの端末に残っていて、つながったときに送ります。";
+  return "スプレッドシート側でエラーが起きました。" + (message ? "（" + message + "）" : "");
+}
+
+async function callSync(url, body) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 40000);
+  let data;
+  try {
+    // text/plain にすると、Apps Script が受け付けない事前確認の通信が発生しない
+    const res = await fetch(url, {
+      method: "POST", redirect: "follow", credentials: "omit", signal: ctrl.signal,
+      headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body)
+    });
+    data = await res.json();
+  } catch (e) {
+    throw { error: "network" };
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!data || !data.ok) throw { error: (data && data.error) || "server", message: data && data.message };
+  return data;
+}
+
+// 編集中の画面を書き換えないため、入力が終わるまで他の端末の変更は反映しない
+function isEditingNow() {
+  if (["event-edit-modal", "confirm-settings-modal"].some(id => !document.getElementById(id).classList.contains("hidden"))) return true;
+  if (!document.getElementById("folder-settings-drawer").classList.contains("hidden")) return true;
+  const el = document.activeElement;
+  return !!el && el.id !== "portal-search-input" && !el.closest("#sync-modal") &&
+    (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !["checkbox", "radio", "file", "button"].includes(el.type)));
+}
+
+function scheduleSync(delay) {
+  if (!isSyncConnected()) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncNow(), delay);
+}
+
+function buildSyncChanges(local, records) {
+  const paths = new Set(Object.keys(local).concat(Object.keys(records)));
+  return Array.from(paths).filter(p => (records[p] ? records[p][1] : undefined) !== local[p]).map(p => ({
+    path: p,
+    value: local[p] === undefined ? null : local[p],
+    base: records[p] ? records[p][0] : 0,
+    view: local[p] === undefined ? [] : describeSyncRecord(p, local[p])
+  }));
+}
+
+async function syncNow(full) {
+  if (!isSyncConnected()) return false;
+  if (syncRunning) { syncAgain = true; return false; }
+  syncRunning = true;
+  clearTimeout(syncTimer);
+  const { url, key } = getSyncConfig();
+  let ok = false;
+  let sentAny = false;
+  try {
+    const base = loadStorage(SYNC_BASE_KEY, { rev: 0, records: {} });
+    const sent = flattenSyncState();
+    const changes = buildSyncChanges(sent, base.records);
+    if (changes.length === 0 && isEditingNow()) return true;
+    sentAny = changes.length > 0;
+    if (sentAny) setSyncStatus("busy", "送信中…");
+    const res = await callSync(url, { key, changes, since: full ? 0 : base.rev });
+    // 通信中に接続先が変わったときは、結果を捨てる
+    if (getSyncConfig().url !== url || getSyncConfig().key !== key) return false;
+    if (!res.unchanged) mergeSyncResponse(res, sent, base);
+    ok = true;
+    syncErrorShown = false;
+    setSyncStatus("ok", "共有保存済 " + new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }));
+  } catch (e) {
+    const text = syncErrorText(e.error, e.message || (e instanceof Error ? e.message : ""));
+    setSyncStatus("error", text);
+    if (!syncErrorShown) showToast(text, "accent");
+    syncErrorShown = true;
+  } finally {
+    syncRunning = false;
+    if (ok && syncAgain) scheduleSync(300);
+    else scheduleSync(SYNC_POLL_MS);
+    syncAgain = false;
+  }
+  return ok;
+}
+
+function mergeSyncResponse(res, sent, base) {
+  const accepted = new Set(res.accepted || []);
+  const records = res.records || {};
+  if (res.sheetUrl) setSyncConfig({ sheetUrl: res.sheetUrl });
+
+  if (isEditingNow()) {
+    const kept = Object.assign({}, base.records);
+    accepted.forEach(p => { if (records[p]) kept[p] = records[p]; else delete kept[p]; });
+    // rev を進めないので、入力が終わったあとの確認で他の端末の変更を受け取る
+    window.localStorage.setItem(SYNC_BASE_KEY, JSON.stringify({ rev: 0, records: kept }));
+    return;
+  }
+
+  const conflicts = res.conflicts || [];
+  let keepMine = false;
+  if (conflicts.length > 0) {
+    const names = conflicts.slice(0, 5).map(p => "・" + (sent[p] !== undefined ? describeSyncRecord(p, sent[p]) : describeSyncRecord(p, records[p][1])).filter((x, i) => i === 0 || i === 3).filter(Boolean).join("年度 "));
+    keepMine = window.confirm("ほかの端末で先に更新された項目があります。\n\n" + names.join("\n") + (conflicts.length > 5 ? "\nほか" + (conflicts.length - 5) + "件" : "") +
+      "\n\nOK：この端末の入力を残す\nキャンセル：ほかの端末の内容にする");
+  }
+
+  const now = flattenSyncState();
+  const next = {};
+  const nextBase = {};
+  let changed = false;
+  let dirty = false;
+  new Set(Object.keys(now).concat(Object.keys(records), Object.keys(base.records))).forEach(p => {
+    const server = records[p];
+    const old = base.records[p];
+    const editedSince = now[p] !== sent[p];
+    const isConflict = conflicts.includes(p);
+    const keepLocal = editedSince || (isConflict && keepMine);
+    const value = keepLocal ? now[p] : server ? server[1] : undefined;
+    if (value !== undefined) next[p] = value;
+    if (value !== now[p]) changed = true;
+    if (value !== (server ? server[1] : undefined)) dirty = true;
+    // 送信後に編集した項目が他の端末でも変わっていたら、次回に衝突として確認できるよう古い番号を残す
+    const seen = !editedSince || accepted.has(p) || isConflict || (server ? server[0] : 0) === (old ? old[0] : 0);
+    const b = seen ? server : old;
+    if (b) nextBase[p] = b;
+  });
+  if (changed) writeSyncState(next);
+  window.localStorage.setItem(SYNC_BASE_KEY, JSON.stringify({ rev: res.rev, records: nextBase }));
+  if (dirty) syncAgain = true;
+  if (changed) refreshAllViews();
+}
+
+function refreshAllViews() {
+  renderDriveFoldersBar();
+  renderPortalAll();
+  renderAuditSection();
+  applyAddonSelection(loadStorage(STORAGE_KEYS.addons, DEFAULT_KINARI_PRESET), false);
+}
+
+async function connectSync(url, key) {
+  const res = await callSync(url, { key, changes: [], since: 0 });
+  const local = flattenSyncState();
+  const records = res.records || {};
+  const localOnly = Object.keys(local).filter(p => !records[p]);
+  const differs = Object.keys(local).filter(p => records[p] && records[p][1] !== local[p]);
+  const isNew = Object.keys(records).length === 0;
+  if (!isNew && localOnly.length + differs.length > 0) {
+    if (!window.confirm("スプレッドシートの記録を、この端末に反映します。\n\n" +
+      "この端末だけにある記録：" + localOnly.length + "件（スプレッドシートにも追加します）\n" +
+      "内容が違う記録：" + differs.length + "件（スプレッドシートの内容に合わせます）\n\n続けますか？")) return false;
+    if (differs.length > 0) downloadBackupJson();
+  }
+  const merged = Object.assign({}, local);
+  Object.keys(records).forEach(p => { merged[p] = records[p][1]; });
+  writeSyncState(merged);
+  window.localStorage.setItem(SYNC_BASE_KEY, JSON.stringify({ rev: res.rev, records }));
+  setSyncConfig({ url, key, pendingKey: "", sheetUrl: res.sheetUrl || "" });
+  refreshAllViews();
+  return syncNow(true);
+}
+
+function buildConnectLink() {
+  const { url, key } = getSyncConfig();
+  return window.location.href.split("#")[0] + "#connect=" + encodeSharePayload({ u: url, k: key });
+}
+
+async function copyConnectLink() {
+  const link = buildConnectLink();
+  try {
+    await navigator.clipboard.writeText(link);
+    showToast("🔗 職員用リンクをコピーしました。職員だけに送ってください");
+  } catch (e) {
+    window.prompt("以下をコピーして、職員だけに送ってください：", link);
+  }
+}
+
+function renderSyncModal() {
+  const connected = isSyncConnected();
+  const { sheetUrl } = getSyncConfig();
+  document.getElementById("sync-setup").classList.toggle("hidden", connected);
+  document.getElementById("sync-connected").classList.toggle("hidden", !connected);
+  const link = document.getElementById("sync-sheet-link");
+  link.classList.toggle("hidden", !sheetUrl);
+  if (sheetUrl) link.href = normalizeSafeUrl(sheetUrl);
+}
+
+function openSyncModal() {
+  document.getElementById("sync-connect-result").textContent = "";
+  renderSyncModal();
+  document.getElementById("sync-modal").classList.remove("hidden");
+}
+function closeSyncModal() {
+  document.getElementById("sync-modal").classList.add("hidden");
+}
+
+async function runConnect(url, key) {
+  const out = document.getElementById("sync-connect-result");
+  const btn = document.getElementById("btn-sync-connect");
+  btn.disabled = true;
+  out.textContent = "つないでいます…";
+  try {
+    const done = await connectSync(url, key);
+    out.textContent = done ? "" : isSyncConnected() ? syncStatus.text : "つなぐのを中止しました。記録は変わっていません。";
+    if (done) showToast("☁️ スプレッドシートにつながりました");
+  } catch (e) {
+    out.textContent = e.error === "network"
+      ? "つながりません。URLと、デプロイの「アクセスできるユーザー」が「全員」になっているかをご確認ください。"
+      : syncErrorText(e.error, e.message);
+  }
+  btn.disabled = false;
+  setSyncStatus(syncStatus.tone, syncStatus.text);
+  renderSyncModal();
+}
+
+async function handleConnectLink() {
+  if (!window.location.hash.startsWith("#connect=")) return;
+  let info = null;
+  try { info = decodeSharePayload(window.location.hash.slice(9)); } catch (e) { info = null; }
+  // 合言葉をアドレス欄と履歴に残さない
+  history.replaceState(null, "", window.location.pathname + window.location.search);
+  if (!info || !isAppsScriptUrl(String(info.u || "")) || !info.k) {
+    window.alert("このリンクは正しくありません。もう一度、職員用リンクを送ってもらってください。");
+    return;
+  }
+  const cur = getSyncConfig();
+  if (cur.url === info.u && cur.key === info.k) return;
+  if (!window.confirm("職場の共有スプレッドシートにつなぎます。\nこのリンクは、職場の人から受け取ったものですか？")) return;
+  openSyncModal();
+  await runConnect(info.u, String(info.k));
+  if (isSyncConnected()) closeSyncModal();
+}
+
+function initSync() {
+  document.getElementById("btn-open-sync").addEventListener("click", openSyncModal);
+  document.getElementById("btn-close-sync").addEventListener("click", closeSyncModal);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeSyncModal(); });
+
+  document.getElementById("btn-sync-copy-code").addEventListener("click", async () => {
+    let key = getSyncConfig().pendingKey;
+    if (!key) {
+      key = newAccessKey();
+      setSyncConfig({ pendingKey: key });
+    }
+    const code = document.getElementById("gas-source").textContent.trim().replace("__ACCESS_KEY__", key) + "\n";
+    const box = document.getElementById("sync-code-box");
+    box.value = code;
+    try {
+      await navigator.clipboard.writeText(code);
+      showToast("📋 コードをコピーしました");
+    } catch (e) {
+      box.classList.remove("hidden");
+      box.focus();
+      box.select();
+      showToast("下の欄のコードを全部選んでコピーしてください", "amber");
+    }
+  });
+
+  document.getElementById("btn-sync-connect").addEventListener("click", () => {
+    const url = document.getElementById("sync-url-input").value.trim();
+    const key = getSyncConfig().pendingKey;
+    const out = document.getElementById("sync-connect-result");
+    if (!key) { out.textContent = "先に、手順2の「コードをコピー」から始めてください。"; return; }
+    if (!isAppsScriptUrl(url)) { out.textContent = "URLが違うようです。https://script.google.com/ で始まり、/exec で終わるURLを貼ってください。"; return; }
+    runConnect(url, key);
+  });
+
+  document.getElementById("btn-sync-now").addEventListener("click", async () => {
+    if (await syncNow(true)) showToast("☁️ 最新の状態です");
+  });
+  document.getElementById("btn-sync-copy-link").addEventListener("click", copyConnectLink);
+  document.getElementById("btn-sync-disconnect").addEventListener("click", () => {
+    if (!window.confirm("この端末だけ、共有保存をやめます。\nスプレッドシートとこの端末の記録は消えませんが、これからの入力は共有されません。よろしいですか？")) return;
+    clearTimeout(syncTimer);
+    // 合言葉を残しておくと、同じURLを貼るだけでつなぎ直せる
+    setSyncConfig({ url: "", key: "", pendingKey: getSyncConfig().key, sheetUrl: "" });
+    window.localStorage.removeItem(SYNC_BASE_KEY);
+    setSyncStatus("idle", "");
+    document.getElementById("storage-status-badge").textContent = "✓ 自動保存有効";
+    renderSyncModal();
+  });
+
+  window.addEventListener("online", () => scheduleSync(500));
+  window.addEventListener("hashchange", handleConnectLink);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) scheduleSync(300); });
+
+  setSyncStatus("idle", isSyncConnected() ? "確認中…" : "");
+  if (isSyncConnected()) syncNow(true);
+  handleConnectLink();
+}
+
+// 共有保存中に全体を書き換える操作の前に、影響が全員に及ぶことを知らせる
+function sharedWarning() {
+  return isSyncConnected() ? "\n\n⚠️ 共有保存中のため、全員の記録が変わります。" : "";
+}
+
+function downloadBackupJson() {
+  const payload = collectFullPortalState();
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "きなり研修議事録ポータル_" + localTodayIso() + ".json";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast("📥 バックアップJSONを保存しました");
+}
+
 function initSharePrintAndBackup() {
   // 1. チーム共有URL発行
   document.getElementById("btn-copy-share-url").addEventListener("click", async () => {
+    if (isSyncConnected()) {
+      copyConnectLink();
+      return;
+    }
     try {
       const token = encodeSharePayload(collectFullPortalState());
       const baseUrl = window.location.href.split("#")[0];
@@ -3463,6 +4076,7 @@ function initSharePrintAndBackup() {
 
   document.getElementById("btn-accept-sync").addEventListener("click", () => {
     if (pendingSharedData) {
+      if (isSyncConnected() && !window.confirm("共有リンクの内容で上書きします。よろしいですか？" + sharedWarning())) return;
       applyImportedPortalState(pendingSharedData);
       pendingSharedData = null;
       history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -3483,19 +4097,7 @@ function initSharePrintAndBackup() {
   });
 
   // 3. JSONバックアップ保存・読込
-  document.getElementById("btn-export-json").addEventListener("click", () => {
-    const payload = collectFullPortalState();
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "きなり研修議事録ポータル_" + localTodayIso() + ".json";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    showToast("📥 バックアップJSONを保存しました");
-  });
+  document.getElementById("btn-export-json").addEventListener("click", downloadBackupJson);
 
   document.getElementById("input-import-json").addEventListener("change", (e) => {
     const file = e.target.files && e.target.files[0];
@@ -3510,7 +4112,7 @@ function initSharePrintAndBackup() {
           e.target.value = "";
           return;
         }
-        if (!window.confirm("この端末に入力済みの内容を、ファイルの内容で上書きします。よろしいですか？")) {
+        if (!window.confirm("この端末に入力済みの内容を、ファイルの内容で上書きします。よろしいですか？" + sharedWarning())) {
           e.target.value = "";
           return;
         }
@@ -3540,6 +4142,7 @@ document.addEventListener("DOMContentLoaded", () => {
   showDetail(ITEMS[0]);
   initSimulator();
   initSharePrintAndBackup();
+  initSync();
 });
 </script>
 </body>
