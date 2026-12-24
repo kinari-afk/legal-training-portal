@@ -174,7 +174,7 @@ body {
 }
 
 /* スマホ専用：折りたたみと、規定回数の表の縦積み表示 */
-.month-card { scroll-margin-top: 130px; }
+.month-card, #detail-panel { scroll-margin-top: 130px; }
 @media screen and (max-width: 767px) {
   .sp-collapsed { display: none !important; }
   #quota-table thead { display: none; }
@@ -673,7 +673,7 @@ body {
       <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E2DDD2] shadow-sm">
         <h2 class="text-lg font-bold text-[#265347] mb-2">法定研修・訓練・委員会・必須会議 一覧エクスプローラー</h2>
         <p class="text-sm leading-relaxed text-[#4A453E]">
-          訪問看護ステーションおよび居宅介護支援事業所の全法定項目＋きなり必須運用項目を検索・絞り込みできます。行をクリックすると根拠法令や新規採用時の取り扱いが表示されます。
+          訪問看護ステーションおよび居宅介護支援事業所の全法定項目＋きなり必須運用項目を検索・絞り込みできます。行をクリックすると、今年度の予定、根拠法令、新規採用時の取り扱いが表示されます。予定はその場で編集できます。
         </p>
       </div>
 
@@ -717,10 +717,11 @@ body {
           </div>
         </div>
 
-        <aside class="lg:col-span-4 bg-white rounded-2xl p-5 border border-[#E2DDD2] shadow-sm lg:sticky lg:top-32" id="detail-panel">
+        <aside class="lg:col-span-4 bg-white rounded-2xl p-5 border border-[#E2DDD2] shadow-sm lg:sticky lg:top-40 lg:max-h-[calc(100vh-19rem)] lg:overflow-y-auto" id="detail-panel">
           <div class="text-xs font-semibold text-[#696259] mb-2">選択項目の詳細情報</div>
           <h3 id="detail-title" class="text-lg font-bold text-[#265347] mb-2">項目をクリックしてください</h3>
           <div id="detail-badges" class="flex flex-wrap gap-1.5 mb-4"></div>
+          <div id="detail-schedule" class="mb-4"></div>
           <dl class="space-y-3 text-sm" id="detail-body"></dl>
         </aside>
       </div>
@@ -1691,6 +1692,14 @@ const ITEMS = [
   { id: "care-meet", category: "会議", name: "地域ケア会議への協力", offices: ["居宅介護支援"], freqText: "随時（要請時・努力義務）", newHire: "ー", penalty: "努力義務", basis: "省令38号第13条第27号・介護保険法第115条の48", notes: "いちき串木野市・地域包括支援センターから事例検討等の情報提供・出席を求められた場合に協力するよう努める。" }
 ];
 
+// 法定要件一覧の項目と、年間計画の規定項目の対応。載っていない項目（担当者会議など）は年間計画の対象外
+const ITEM_QUOTAS = {
+  "abuse-train": ["q-abuse-tr"], "infect-train": ["q-infect-tr"], "bcp-train": ["q-bcp-dis-tr", "q-bcp-inf-tr"],
+  "harass-train": ["q-harass-tr"], "med-safety-train": ["q-safety-tr"], "quality-train": ["q-quality-tr"],
+  "infect-drill": ["q-infect-dr"], "bcp-drill": ["q-bcp-dis-dr", "q-infect-dr"],
+  "infect-comm": ["q-infect-cm"], "abuse-comm": ["q-abuse-cm"]
+};
+
 const BASE_REGULATION_DOCS = [
   { id: "reg-kaigo", title: "運営規程（介護保険：訪看・居宅）", desc: "虐待防止・業務継続・衛生管理等の必須記載事項が反映されているか" },
   { id: "reg-iryo", title: "運営規程（医療保険：訪問看護）", desc: "2026年6月改定で完全義務化された虐待防止・安全管理等の記載があるか" },
@@ -2500,6 +2509,7 @@ function renderPortalAll() {
   renderTodoList(events);
   renderMonthJumpRibbon(events);
   renderQuotaTrackerAndStats(events);
+  renderDetailSchedule(events);
 
   const q = currentPortalSearch.trim().toLowerCase();
   const matchesFilter = (ev) => {
@@ -2990,7 +3000,8 @@ function readModalLinks() {
 
 function populateQuotaOptions(selectedQuotaId) {
   const sel = document.getElementById("modal-ev-quota");
-  sel.innerHTML = STATUTORY_QUOTAS.map(q =>
+  // 規定項目のない会議（ハラスメント委員会など）で先頭の項目が選ばれ、別の研修の実施回数に数えられるのを防ぐ
+  sel.innerHTML = (selectedQuotaId ? "" : `<option value="" selected>規定項目にあてはめない</option>`) + STATUTORY_QUOTAS.map(q =>
     `<option value="${q.id}" ${q.id === selectedQuotaId ? "selected" : ""}>[${q.type}] ${escapeHtml(q.name)}</option>`
   ).join("");
 }
@@ -3582,7 +3593,11 @@ function renderExplorer() {
       <td class="py-3 px-4 text-xs text-[#4A453E]">${item.freqText}</td>
       <td class="py-3 px-4 whitespace-nowrap"><span class="text-[13px] font-semibold px-2 py-0.5 rounded-full ${penColor}">${item.penalty}</span></td>
     `;
-    tr.addEventListener("click", () => showDetail(item));
+    tr.addEventListener("click", () => {
+      showDetail(item);
+      // スマホ・タブレットでは詳細が表の下にあるため、そこまで移動する
+      if (window.innerWidth < 1024) document.getElementById("detail-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
     tbody.appendChild(tr);
   });
 
@@ -3591,7 +3606,44 @@ function renderExplorer() {
   }
 }
 
+let currentDetailItem = null;
+
+// 選択中の項目にあたる、表示中の年度の予定と実施状況。編集画面は合同運用ポータルと同じものを開く
+function renderDetailSchedule(events) {
+  if (!currentDetailItem) return;
+  const box = document.getElementById("detail-schedule");
+  const quotas = ITEM_QUOTAS[currentDetailItem.id] || [];
+  const sortKey = ev => (ev.done && ev.actualDate) || ev.planDate || Math.floor((eventMonthIndex(ev) - 1) / 12) + "-" + String(ev.month).padStart(2, "0");
+  const list = events.filter(ev => quotas.includes(ev.quotaId)).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+  const rows = list.map(ev => {
+    const fmt = d => d.replace(/-/g, "/");
+    const [text, color] = ev.done
+      ? ["✅ " + (ev.actualDate ? fmt(ev.actualDate) + " 実施済" : "実施済（日付未記入）"), "text-[#265347]"]
+      : ev.planDate
+        ? [(getEventStatus(ev) === "overdue" ? "⏰ 予定日を過ぎています " : "🗓️ ") + fmt(ev.planDate) + (ev.planTime ? " " + ev.planTime : ""), getEventStatus(ev) === "overdue" ? "text-[#B85635]" : "text-[#946623]"]
+        : ["予定日が未定（計画は" + ev.month + "月）", "text-[#B85635]"];
+    return `
+      <li class="p-3 rounded-xl bg-white border border-[#E2DDD2] space-y-1.5">
+        <div class="text-sm font-bold text-[#252320] leading-snug">${escapeHtml(ev.title)}</div>
+        <div class="num-font text-xs font-bold ${color}">${escapeHtml(text)}</div>
+        ${ev.assignee ? `<div class="text-[13px] text-[#696259]">担当：${escapeHtml(ev.assignee)}</div>` : ""}
+        <button type="button" data-detail-edit="${escapeHtml(ev.id)}" class="w-full rounded-lg bg-[#265347] text-white text-xs font-bold hover:opacity-90" aria-label="${escapeHtml(ev.title)}の${ev.done ? "記録" : "予定"}を編集">${ev.done ? "記録を編集" : ev.planDate ? "予定を編集" : "予定を入れる"}</button>
+      </li>`;
+  }).join("");
+  box.innerHTML = `
+    <div class="p-3 rounded-xl bg-[#F2F8F5] border border-[#B8D4C9] space-y-2">
+      <h4 class="text-xs font-bold text-[#265347]">${escapeHtml(currentFiscalYear)}年度の予定${list.length > 0 ? "（" + list.length + "件・実施済" + list.filter(ev => ev.done).length + "件）" : ""}</h4>
+      ${list.length > 0 ? `<ul class="space-y-2">${rows}</ul>` : `<p class="text-xs text-[#696259]">${quotas.length > 0 ? "この年度の予定はありません。" : "随時開く会議などのため、年間予定には入れていません。"}</p>`}
+    </div>`;
+  box.querySelectorAll("[data-detail-edit]").forEach(btn => {
+    btn.addEventListener("click", () => openEventModal(btn.getAttribute("data-detail-edit")));
+  });
+}
+
 function showDetail(item) {
+  currentDetailItem = item;
+  renderDetailSchedule(getMergedEventsForYear());
+  document.getElementById("detail-panel").scrollTop = 0;
   document.getElementById("detail-title").textContent = item.name;
   document.getElementById("detail-badges").innerHTML = `
     <span class="text-[13px] font-bold bg-[#E5F0EC] text-[#265347] px-2.5 py-0.5 rounded-full">${item.category}</span>
