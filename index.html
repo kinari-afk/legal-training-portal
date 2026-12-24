@@ -1128,12 +1128,23 @@ body {
       <div class="p-4 rounded-xl bg-white border-2 border-[#265347]/25 space-y-3">
         <div class="flex items-center justify-between">
           <div>
-            <div class="text-xs font-bold text-[#265347]">📄 Googleドライブ 議事録・訓練記録・資料URL（クリックで開けるリンク）</div>
-            <p class="text-[13px] text-[#696259]">Googleドキュメント・スプレッドシート・PDF・フォルダのURLを複数登録できます。</p>
+            <div class="text-xs font-bold text-[#265347]">📄 議事録・訓練記録・報告書のURL</div>
+            <p class="text-[13px] text-[#696259]">Googleドキュメント・スプレッドシート・PDFなどのURLを複数登録できます。</p>
           </div>
           <button type="button" id="btn-add-link-row" class="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg bg-[#E5F0EC] text-[#265347] text-xs font-bold hover:bg-[#d5e6df] transition">＋ リンク欄追加</button>
         </div>
         <div id="modal-links-container" class="space-y-2"></div>
+      </div>
+
+      <div class="p-4 rounded-xl bg-white border-2 border-[#946623]/25 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-[#946623]">📊 研修資料（スライド・配布資料・動画など）</div>
+            <p class="text-[13px] text-[#696259]">資料をGoogleドライブに入れて、ファイルかフォルダのURLを貼ります。フォルダを登録すると、あとから入れた資料もそこから開けます。</p>
+          </div>
+          <button type="button" id="btn-add-material-row" class="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg bg-[#FBF6EC] border border-[#E6D5B8] text-[#946623] text-xs font-bold hover:bg-[#f5ebd6] transition">＋ 資料を追加</button>
+        </div>
+        <div id="modal-materials-container" class="space-y-2"></div>
       </div>
 
       <div class="text-xs">
@@ -1511,6 +1522,40 @@ function previewAttr(url, title) {
 // 予定の会議に登録した議事録・記録の用紙。読むのではなく書くためのリンクなので、プレビューを通さずGoogleで直接開く
 function isWritableForm(ev, lk) {
   return !ev.done && ["議事録", "訓練記録", "実施報告書"].includes(lk.docType || "議事録") && /^https:\/\/docs\.google\.com\/document\//.test(getPreviewUrl(lk.url));
+}
+
+// 研修資料（スライドなど）は議事録とは別に扱う。資料だけでは「記録あり」にしない
+const MATERIAL_TYPE = "研修資料";
+
+function isMaterial(lk) {
+  return lk.docType === MATERIAL_TYPE;
+}
+
+function getRecordLinks(ev) {
+  return ev.links.filter(lk => !isMaterial(lk));
+}
+
+function getMaterialLinks(ev) {
+  return ev.links.filter(isMaterial);
+}
+
+function isDriveFolder(rawUrl) {
+  return /^https?:\/\/drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?folders\/|folderview\?)/i.test(normalizeSafeUrl(rawUrl));
+}
+
+function defaultMaterialLabel(rawUrl) {
+  if (isDriveFolder(rawUrl)) return "資料フォルダ";
+  return /^https?:\/\/docs\.google\.com\/(?:a\/[^/]+\/)?presentation\//i.test(normalizeSafeUrl(rawUrl)) ? "スライド" : MATERIAL_TYPE;
+}
+
+// フォルダの中身はポータルから確認できないので「登録済」とは表示せず、開くボタンだけを出す
+function buildMaterialLinksHtml(ev) {
+  return getMaterialLinks(ev).map(lk => {
+    const url = normalizeSafeUrl(lk.url);
+    const label = lk.label || defaultMaterialLabel(url);
+    const folder = isDriveFolder(url);
+    return `<a href="${escapeHtml(url)}"${previewAttr(url, ev.title + "　" + label)} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FBF6EC] border border-[#E6D5B8] text-[#946623] text-xs font-bold hover:bg-[#f5ebd6] transition">${folder ? "📂" : "📊"} ${escapeHtml(label)}${getPreviewUrl(url) ? "を見る" : "を開く ↗"}</a>`;
+  }).join("");
 }
 
 let previewOpener = null;
@@ -1951,7 +1996,7 @@ function daysUntil(iso) {
 
 // overdue: 予定日または計画月を過ぎて未実施 / soon: 今月または30日以内 / record: 実施済だが記録不足 / later / complete
 function getEventStatus(ev) {
-  if (ev.done) return ev.links.length === 0 || !ev.followup ? "record" : "complete";
+  if (ev.done) return getRecordLinks(ev).length === 0 || !ev.followup ? "record" : "complete";
   if (ev.planDate) {
     const days = daysUntil(ev.planDate);
     return days < 0 ? "overdue" : days <= 30 ? "soon" : "later";
@@ -1967,7 +2012,7 @@ const expandedTodoGroups = new Set();
 function describeTodo(ev, status) {
   if (status === "record") {
     const missing = [];
-    if (ev.links.length === 0) missing.push("議事録URLが未登録");
+    if (getRecordLinks(ev).length === 0) missing.push("議事録URLが未登録");
     if (ev.attendance.length > 0) {
       const names = pendingReaders(ev.attendance).map(a => a.name);
       if (names.length > 0) missing.push("閲覧確認待ち " + names.length + "名（" + names.join("、") + "）");
@@ -2121,7 +2166,7 @@ function renderQuotaTrackerAndStats(events) {
   const doneEvents = events.filter(e => e.done).length;
   const scheduledEvents = events.filter(e => !e.done && e.planDate).length;
   const unscheduledEvents = events.filter(e => !e.done && !e.planDate).length;
-  const linkedEvents = events.filter(e => e.links.some(lk => !isWritableForm(e, lk))).length;
+  const linkedEvents = events.filter(e => getRecordLinks(e).some(lk => !isWritableForm(e, lk))).length;
   const pct = totalEvents > 0 ? Math.round((doneEvents / totalEvents) * 100) : 0;
 
   // ヒーロー円形プログレス更新
@@ -2164,8 +2209,9 @@ function renderQuotaTrackerAndStats(events) {
     const detailPills = [];
     doneList.forEach(ev => {
       const dateStr = ev.actualDate ? ev.actualDate.slice(5).replace("-", "/") : ev.month + "月";
-      if (ev.links.length > 0) {
-        const firstUrl = normalizeSafeUrl(ev.links[0].url);
+      const records = getRecordLinks(ev);
+      if (records.length > 0) {
+        const firstUrl = normalizeSafeUrl(records[0].url);
         detailPills.push(`<a href="${escapeHtml(firstUrl)}"${previewAttr(firstUrl, ev.title)} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#E5F0EC] text-[#265347] font-bold hover:underline" title="${escapeHtml(ev.title)}">✅ ${escapeHtml(dateStr)} 済（📄記録${getPreviewUrl(firstUrl) ? "" : "↗"}）</a>`);
       } else {
         detailPills.push(`<button type="button" data-open-modal="${ev.id}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EFECE5] text-[#4A453E] hover:bg-[#E4DFD5]" title="クリックして議事録URLを登録">✅ ${escapeHtml(dateStr)} 済（URL未登録）</button>`);
@@ -2282,8 +2328,9 @@ function buildEventCardHtml(ev) {
   }
 
   let linksHtml = "";
-  if (ev.links.length > 0) {
-    const btns = ev.links.map(lk => {
+  const recordLinks = getRecordLinks(ev);
+  if (recordLinks.length > 0) {
+    const btns = recordLinks.map(lk => {
       const safeUrl = normalizeSafeUrl(lk.url);
       const label = lk.label || lk.docType || "議事録・記録";
       const writable = isWritableForm(ev, lk);
@@ -2299,6 +2346,9 @@ function buildEventCardHtml(ev) {
       </div>
     `;
   }
+  const materialsHtml = buildMaterialLinksHtml(ev) || (ev.type === "委員会" ? "" :
+    `<button type="button" data-open-modal="${ev.id}" data-modal-focus="material" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#E6D5B8] text-[#946623] text-[13px] font-bold hover:bg-[#FBF6EC]">＋ 研修資料を登録</button>`);
+  if (materialsHtml) linksHtml += `<div class="flex flex-wrap items-center gap-1.5 pt-1.5">${materialsHtml}</div>`;
 
   let footerRow = "";
   if (!ev.done) {
@@ -2387,7 +2437,7 @@ function renderLedgerAndPrintTable(events, matchesFilter) {
         <td class="border border-black py-1.5 px-2 text-center whitespace-nowrap">${escapeHtml(dateCol)}</td>
         <td class="border border-black py-1.5 px-2 text-center">${ev.done ? "実施済" : ev.planDate ? "予定済" : "未実施"}</td>
         <td class="border border-black py-1.5 px-2 text-center">${ev.followup ? "済" : "ー"}</td>
-        <td class="border border-black py-1.5 px-2 text-center">${ev.links.some(lk => !isWritableForm(ev, lk)) ? "ドライブ登録済(" + ev.links.length + ")" : ev.links.length > 0 ? "用紙あり" : "ー"}</td>
+        <td class="border border-black py-1.5 px-2 text-center">${getRecordLinks(ev).some(lk => !isWritableForm(ev, lk)) ? "ドライブ登録済(" + getRecordLinks(ev).length + ")" : getRecordLinks(ev).length > 0 ? "用紙あり" : "ー"}${getMaterialLinks(ev).some(lk => !isDriveFolder(lk.url)) ? "<br>資料あり" : ""}</td>
       `;
       printTbody.appendChild(ptr);
     });
@@ -2404,7 +2454,7 @@ function renderLedgerAndPrintTable(events, matchesFilter) {
         ? `<span class="num-font font-bold text-[#265347]">✅ ${escapeHtml(ev.actualDate || "実施済")}</span>`
         : `<input type="date" class="quick-plan-date num-font text-[13px] px-2 py-1 rounded-lg border border-[#D5CFC2] bg-white" data-ev-id="${ev.id}" value="${escapeHtml(ev.planDate)}">`;
 
-      const linksBtns = ev.links.map(lk =>
+      const linksBtns = getRecordLinks(ev).map(lk =>
         `<a href="${escapeHtml(normalizeSafeUrl(lk.url))}"${isWritableForm(ev, lk) ? "" : previewAttr(lk.url, ev.title + "　" + (lk.label || lk.docType || "議事録"))} target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#265347] text-white text-[13px] font-bold hover:opacity-90 mr-1 mb-1">${isWritableForm(ev, lk) ? "✏️" : "📄"}${escapeHtml(lk.label || lk.docType)}${isWritableForm(ev, lk) ? "を書く↗" : getPreviewUrl(lk.url) ? "" : "↗"}</a>`
       ).join("");
 
@@ -2428,6 +2478,7 @@ function renderLedgerAndPrintTable(events, matchesFilter) {
         <td class="py-3 px-3">
           <div class="flex flex-wrap items-center gap-1">
             ${linksBtns}
+            ${buildMaterialLinksHtml(ev)}
             <button type="button" data-copy-tpl="${ev.id}" class="px-2 py-1 rounded-lg bg-[#FBF6EC] border border-[#E6D5B8] text-[#946623] font-bold text-[13px]">📋テンプレ</button>
             <button type="button" data-open-modal="${ev.id}" class="px-2 py-1 rounded-lg bg-white border border-[#D5CFC2] text-[#252320] font-bold text-[13px]">🔗編集</button>
           </div>
@@ -2553,6 +2604,11 @@ function bindDynamicPortalActions(events) {
   document.querySelectorAll("[data-open-modal]").forEach(btn => {
     btn.addEventListener("click", () => {
       openEventModal(btn.getAttribute("data-open-modal"));
+      if (btn.getAttribute("data-modal-focus") === "material") {
+        const inp = document.querySelector("#modal-materials-container .link-url-inp") || addModalMaterialRow().querySelector(".link-url-inp");
+        inp.scrollIntoView({ block: "center" });
+        inp.focus({ preventScroll: true });
+      }
     });
   });
 
@@ -2639,7 +2695,9 @@ async function copyConfirmRequest(ev) {
     openConfirmSettings();
     return;
   }
-  if (ev.links.length === 0) {
+  const records = getRecordLinks(ev);
+  const materials = getMaterialLinks(ev);
+  if (records.length === 0) {
     showToast("先に議事録のURLを登録してください", "accent");
     openEventModal(ev.id);
     return;
@@ -2648,7 +2706,8 @@ async function copyConfirmRequest(ev) {
   const text = "【会議録の確認のお願い】\n" +
     pendingReaders(ev.attendance).map(a => a.name + "さん").join("、") + "\n\n" +
     ev.title + (ev.actualDate ? "（" + ev.actualDate.replace(/-/g, "/") + " 実施）" : "") + "\n\n" +
-    "1. 会議録を読む\n" + ev.links.map(l => l.label + "：" + l.url).join("\n") + "\n\n" +
+    "1. 会議録を読む\n" + records.map(l => l.label + "：" + l.url).join("\n") + "\n\n" +
+    (materials.length > 0 ? "（研修資料）\n" + materials.map(l => l.label + "：" + l.url).join("\n") + "\n\n" : "") +
     "2. 読み終えたら、こちらから確認を送信\n" + url;
   try {
     await navigator.clipboard.writeText(text);
@@ -2859,7 +2918,6 @@ function addModalLinkRow(docType = "議事録", label = "", url = "") {
         <option value="議事録" ${docType === "議事録" ? "selected" : ""}>📄 議事録</option>
         <option value="訓練記録" ${docType === "訓練記録" ? "selected" : ""}>🚨 訓練記録</option>
         <option value="実施報告書" ${docType === "実施報告書" ? "selected" : ""}>📝 実施報告書</option>
-        <option value="研修資料" ${docType === "研修資料" ? "selected" : ""}>📎 研修資料</option>
         <option value="名簿・周知記録" ${docType === "名簿・周知記録" ? "selected" : ""}>👥 名簿・周知</option>
         <option value="ドライブフォルダ" ${docType === "ドライブフォルダ" ? "selected" : ""}>📁 フォルダ</option>
       </select>
@@ -2876,6 +2934,58 @@ function addModalLinkRow(docType = "議事録", label = "", url = "") {
   `;
   row.querySelector(".btn-remove-link-row").addEventListener("click", () => row.remove());
   container.appendChild(row);
+}
+
+function addModalMaterialRow(label = "", url = "") {
+  const row = document.createElement("div");
+  row.className = "modal-link-row grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-[#FAF9F5] p-2.5 rounded-xl border border-[#E2DDD2]";
+  row.innerHTML = `
+    <div class="sm:col-span-4">
+      <input type="text" class="link-label-inp w-full px-2.5 py-1.5 rounded-lg border border-[#D5CFC2] bg-white text-xs" aria-label="資料の名前" placeholder="資料の名前（空欄でも可）" value="${escapeHtml(label)}">
+    </div>
+    <div class="sm:col-span-5">
+      <input type="url" class="link-url-inp w-full px-2.5 py-1.5 rounded-lg border border-[#D5CFC2] bg-white text-xs" aria-label="資料のURL" placeholder="ファイルかフォルダのURL" value="${escapeHtml(url)}">
+    </div>
+    <div class="sm:col-span-3 flex items-center justify-end gap-1">
+      <a target="_blank" rel="noopener noreferrer" class="link-open tap-btn whitespace-nowrap px-2 text-xs font-bold text-[#946623] hover:underline">開く ↗</a>
+      <button type="button" class="whitespace-nowrap btn-remove-link-row text-xs text-[#B85635] font-bold px-2 py-1 hover:underline">削除</button>
+    </div>
+  `;
+  const inp = row.querySelector(".link-url-inp");
+  const open = row.querySelector(".link-open");
+  const updateOpen = () => {
+    const safeUrl = normalizeSafeUrl(inp.value);
+    // .tap-btn の表示指定が hidden クラスより優先されるため、直接指定する
+    open.style.display = safeUrl ? "" : "none";
+    if (safeUrl) open.href = safeUrl;
+    else open.removeAttribute("href");
+  };
+  inp.addEventListener("input", updateOpen);
+  updateOpen();
+  row.querySelector(".btn-remove-link-row").addEventListener("click", () => row.remove());
+  document.getElementById("modal-materials-container").appendChild(row);
+  return row;
+}
+
+function fillModalLinks(links, defaultDocType) {
+  document.getElementById("modal-links-container").innerHTML = "";
+  document.getElementById("modal-materials-container").innerHTML = "";
+  const records = links.filter(lk => !isMaterial(lk));
+  records.forEach(lk => addModalLinkRow(lk.docType || "議事録", lk.label || "", lk.url || ""));
+  if (records.length === 0) addModalLinkRow(defaultDocType, "", "");
+  links.filter(isMaterial).forEach(lk => addModalMaterialRow(lk.label || "", lk.url || ""));
+}
+
+function readModalLinks() {
+  const links = [];
+  document.querySelectorAll("#modal-links-container .modal-link-row, #modal-materials-container .modal-link-row").forEach(row => {
+    const url = normalizeSafeUrl(row.querySelector(".link-url-inp").value);
+    if (!url) return;
+    const sel = row.querySelector(".link-type-sel");
+    const docType = sel ? sel.value : MATERIAL_TYPE;
+    links.push({ docType, label: row.querySelector(".link-label-inp").value.trim() || (sel ? docType : defaultMaterialLabel(url)), url });
+  });
+  return links;
 }
 
 function populateQuotaOptions(selectedQuotaId) {
@@ -2912,14 +3022,7 @@ function openEventModal(eventId) {
   renderModalAttendance(ev.attendance);
   document.getElementById("modal-ev-memo").value = ev.memo || "";
 
-  const container = document.getElementById("modal-links-container");
-  container.innerHTML = "";
-  if (ev.links.length > 0) {
-    ev.links.forEach(lk => addModalLinkRow(lk.docType || "議事録", lk.label || "", lk.url || ""));
-  } else {
-    const defaultDocType = ev.type === "委員会" ? "議事録" : ev.type === "訓練" ? "訓練記録" : "実施報告書";
-    addModalLinkRow(defaultDocType, "", "");
-  }
+  fillModalLinks(ev.links, ev.type === "委員会" ? "議事録" : ev.type === "訓練" ? "訓練記録" : "実施報告書");
 
   document.getElementById("btn-delete-custom-ev").classList.toggle("hidden", !ev.isCustom);
   document.getElementById("event-edit-modal").classList.remove("hidden");
@@ -2946,9 +3049,7 @@ function openNewCustomEventModal(defaults = {}) {
   renderModalAttendance([]);
   document.getElementById("modal-ev-memo").value = "";
 
-  const container = document.getElementById("modal-links-container");
-  container.innerHTML = "";
-  addModalLinkRow("議事録", "", "");
+  fillModalLinks([], "議事録");
 
   document.getElementById("btn-delete-custom-ev").classList.add("hidden");
   document.getElementById("event-edit-modal").classList.remove("hidden");
@@ -2999,6 +3100,9 @@ function initModalControls() {
   document.getElementById("btn-add-link-row").addEventListener("click", () => {
     addModalLinkRow("議事録", "", "");
   });
+  document.getElementById("btn-add-material-row").addEventListener("click", () => {
+    addModalMaterialRow().querySelector(".link-url-inp").focus();
+  });
 
   document.getElementById("btn-save-modal").addEventListener("click", () => {
     const id = document.getElementById("modal-ev-id").value;
@@ -3015,14 +3119,7 @@ function initModalControls() {
     const followup = document.getElementById("modal-followup-check").checked;
     const memo = document.getElementById("modal-ev-memo").value.trim();
 
-    const links = [];
-    document.querySelectorAll("#modal-links-container .modal-link-row").forEach(row => {
-      const docType = row.querySelector(".link-type-sel").value;
-      const label = row.querySelector(".link-label-inp").value.trim() || docType;
-      const rawUrl = row.querySelector(".link-url-inp").value.trim();
-      const safeUrl = normalizeSafeUrl(rawUrl);
-      if (safeUrl) links.push({ docType, label, url: safeUrl });
-    });
+    const links = readModalLinks();
 
     if (modalCreatingNew) {
       const list = getCustomEventsList();
